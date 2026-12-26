@@ -1,0 +1,115 @@
+# Sternsinger-App – technisches Konzept
+
+Stand: 26.12.2026 · Grundlage: [Projektplan.md](../Projektplan.md) und die Struktur von `025_Sternsinger/Sternsinger.xlsx`
+
+## 1. Was die Excel-Datei schon leistet
+
+| Blatt | Inhalt | Verwendung in der App |
+|---|---|---|
+| **Besuche** | Familienbestand (Name, Vorname, PLZ, Straße, HNr, Telefon, Bemerkungen, Notizen); je Jahr (2007–2023 + „akt“) ein **Besuchscode** | Stammdaten + Besuchshistorie (einmaliger Import) |
+| **Straßenverzeichnis (2)** | Straße → Stadtteil-Abkürzung, **Bezirk** (Nr.), Planquadrat | Nachbarschaft wird beim Erfassen der Adresse automatisch ermittelt |
+| **Zeittafel** | je Tag eine Spalte mit Slots 20…99 → Namen | entspricht der Planungsansicht (Spalten je Tag) |
+| **Ergebnisse** | Sammelergebnis je Tag und Jahr seit 2007, Weiteres, Bank&Barkasse, Kollekten Sa/So/6.1., Anzahl Besuche, Pausen | Vorjahresvergleich (einmaliger Import) |
+| **Bank&Barkasse** | Kontoauszug-Export der Sparkasse (CSV-Spalten: Buchungstag, Verwendungszweck, Begünstigter/Zahlungspflichtiger, IBAN, Betrag …) | Vorlage für den Import der Überweisungen |
+| **Sternsinger, 2007–2019** | Kinder mit Geburtstag, Telefon und Verfügbarkeit je Tag | im Projektplan nicht vorgesehen → siehe offene Frage F5 |
+
+**Besuchscode** (aus der Formel in Spalte R): `TSM` = Tag `T`.1., Uhrzeit `1S:M0`.
+Beispiel `124` → 1.1. 12:40, `614` → 6.1. 11:40. Ein Slot entspricht 10 Minuten; der Tag läuft von 10:00 bis 19:50.
+Daneben gibt es Sondercodes wie `999`, `990`, `910` und `100` (Kopfzeile) → Bedeutung siehe F3.
+
+## 2. Architektur
+
+- **PWA nach dem Muster Fahrtenbuch/Heizungsanlage**: Vite + React + TypeScript, `idb-keyval` (IndexedDB), `vite-plugin-pwa`, Deploy über GitHub Pages, eigenes Git-Repo.
+- **Datenschutz**: Das Repository enthält **nur den Programmcode**, keinerlei Personendaten. Diese liegen ausschließlich im Browser-Speicher der Geräte und in den Übertragungsdateien.
+  Der Import aus Excel läuft im Browser: Die xlsx-Datei wird ausgewählt, im Browser gelesen und nicht hochgeladen.
+- **Übertragungsdatei verschlüsselt** (AES-GCM über Web Crypto, Passwort): Die Datei landet in OneDrive, in einem Messenger oder im Download-Ordner – unverschlüsselt wären dort Namen, Adressen, Telefonnummern und Spenden lesbar.
+- Ansichten passen sich der Bildschirmbreite an: Laptop → Tage als Spalten nebeneinander, Smartphone → Tage untereinander.
+
+## 3. Datenmodell (Entwurf)
+
+```ts
+Haushalt {                 // dauerhaft, jahresübergreifend
+  id; name; vorname;       // „Dörte u. Matthias“ bleibt Freitext
+  strasse; hnr; plz; stadtteil;
+  bezirk;                  // aus Straßenverzeichnis, manuell überschreibbar
+  telefon; whatsapp: boolean;
+  gestrichen?: { grund; seit };   // Wegzug, Tod → auch künftige Jahre
+  pausenstation: boolean; tagesabschluss: boolean;
+  bemerkung;               // dauerhaft (z. B. „Eingang unten!“)
+  historie: { [jahr]: Besuchscode } // importiert
+}
+
+Jahrgang {                 // je Aktion, z. B. 2027
+  jahr; tage: Tag[];       // Tage der Aktion mit Startzeit
+  kollekten: { sa; so; epiphanie };
+}
+
+Teilnahme {                // Haushalt × Jahrgang
+  haushaltId; jahr;
+  status: 'offen' | 'nicht_erreicht' | 'zugesagt' | 'abgesagt';
+  ausschluss: Zeitraum[]; wunsch: Zeitraum[];   // Tag ± von–bis
+  geplant?: Zeitpunkt;     // berechnet aus der Position in der Tagesliste
+  mitgeteilt?: { zeit; toleranzMin };           // „1.1. 16:30 ± 30“
+  tatsaechlich?: Zeitpunkt;                     // im Begleitmodus gesetzt
+  notiz;
+}
+
+Tagesliste: Eintrag[]      // Reihenfolge = Plan
+Eintrag = Besuch(haushaltId) | Puffer(+n / −n Slots) | Pause(n Slots, Ort?)
+        | Gruppe(bezirk/Name, Einträge[])      // als Block verschiebbar
+
+Spende { haushaltId?; datum; betrag; art: 'bar' | 'ueberweisung';
+         quittung: 'nicht_erbeten' | 'offen' | 'ausgestellt'; bankRef? }
+Zaehlung { tag; muenzenBetrag: {0.01…2: €}; scheineAnzahl: {5…500: n} }
+```
+
+**Zeitberechnung**: Startzeit des Tages + Summe der Slots aller vorangehenden Einträge × 10 min.
+Besuch = 1 Slot, Puffer = ±n, Pause = 3–4. Ein negativer Puffer kann direkt in einer Gruppe stehen („5 Besuche in 3 Slots“).
+Nach jeder Verschiebung wird die ganze Tagesliste neu berechnet. Die App warnt bei Konflikten (geplante Zeit liegt in einer Ausschlusszeit, Wunschzeit wird verfehlt, Abweichung von der mitgeteilten Zeit über die Toleranz hinaus).
+
+## 4. Ansichten
+
+1. **Verzeichnis** – Suchen und Filtern (Bezirk, Status), neue Familie erfassen; der Bezirk wird beim Eingeben der Straße vorgeschlagen.
+2. **Abfrage** (Weihnachten bis Neujahr) – Liste nach Bezirken geordnet, Schnellerfassung von Status, Ausschluss- und Wunschzeiten. Knöpfe für Anruf (`tel:`) und WhatsApp (`wa.me`), wenn möglich mit vorformuliertem Text.
+3. **Planung** (Laptop) – eine Spalte je Tag mit kompakten Zeilen „12:40 Muster, Anna · Beispielweg 3 · Bez. 11“. Ein Klick klappt Telefon und Notizen auf. Zeilen und Gruppen lassen sich per Drag & Drop verschieben. Eine Spalte „noch nicht eingeplant“ zeigt die übrigen Familien. Die Wunschzeit aus der Vorjahreshistorie dient als Startvorschlag.
+4. **Begleitung** (Smartphone) – der aktuelle Tag einspaltig, der nächste Besuch hervorgehoben. Ein Tippen auf „besucht“ setzt die tatsächliche Zeit, dazu ein Betrag bei einer Quittungsbitte und Schnellnotizen. Die Verspätung gegenüber dem Plan wird angezeigt, ebenso Anruf- und WhatsApp-Knöpfe („wir kommen ca. 15 Min. später“).
+5. **Auswertung** – Zählhilfe (Münzen als Betrag, Scheine als Anzahl) je Tag, Kollekten (Sa/So → Bistumskasse, 6.1. → Hilfswerk), Gesamtergebnis, Vergleich mit den Vorjahren.
+6. **Spendenquittungen** – sortiert nach Eingangsdatum, Beträge unter 50 € am Ende jedes Tages; Export als CSV bzw. xlsx.
+7. **Bankimport** – CSV der Sparkasse einlesen. Die Zuordnung zu Haushalten wird über Name und IBAN vorgeschlagen. Die IBAN wird gemerkt, damit der Vorschlag im Folgejahr automatisch kommt.
+
+## 5. Synchronisierung Laptop ↔ Smartphone
+
+Es wird nie gleichzeitig gearbeitet, daher reicht ein Dateiaustausch:
+
+- **Laptop → Handy** („Tourpaket“): der komplette Datenstand als verschlüsselte Datei → am Handy „Importieren“.
+- **Handy → Laptop** („Rückmeldung“): ebenfalls der komplette Stand. Beim Einlesen gilt je Datensatz der jüngere Änderungszeitstempel, und eine Übersicht zeigt, was sich geändert hat (Ist-Zeiten, Status, Neuanmeldungen, Beträge).
+- Transportweg: OneDrive-Ordner (an beiden Geräten vorhanden) oder Teilen/Anhängen. Kein Server, kein Konto.
+
+## 6. Etappen
+
+Bis zum Beginn der Aktion am 1.1. sind es noch 5 Tage. Deshalb diese Reihenfolge:
+
+| Etappe | Inhalt | Ziel |
+|---|---|---|
+| **E1** | Grundgerüst, Excel-Import (Besuche, Straßenverzeichnis), Verzeichnis, Abfrage-Erfassung | 27./28.12. |
+| **E2** | Tagesplanung mit Drag & Drop, Gruppen, Zeitberechnung, mitgeteilte Zeit | 29./30.12. |
+| **E3** | Begleitmodus Smartphone, verschlüsselter Dateiaustausch | 31.12. |
+| **E4** | Zählhilfe, Kollekten, Tagesergebnisse, Quittungsliste | während der Aktion (bis 6.1.) |
+| **E5** | Bankimport, Vorjahresvergleich (Import Ergebnisse), Kartenansicht | danach |
+
+Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
+
+## 7. Entscheidungen (26.12.2026)
+
+- **Tage**: 1.–3.1. fest, 4./5.1. nach Bedarf (in „Daten“ zuschaltbar). Neustart nach zwei Jahren Pause (2025, 2026) – weniger Besuche als früher zu erwarten.
+- **Eine Gruppe**: je Tag genau eine Tour. Die „…2“-Spalten der Kinderlisten waren Schichten der Kinder.
+- **Codes**: `999` gestrichen, `990` abgesagt (dieses Jahr), `910` nicht erreicht, volle Hunderter = Kopfzeilen je Tag. Ungeklärt: `900` (vermutlich Kopfzeile des Abschnitts „nicht erreicht“), `810` (5×) – werden als „Code …“ angezeigt.
+- **Spalte „akt“** = 2024 (letzte Aktion vor der Pause); beim Import einstellbar.
+- **Bezirke**: Einteilung des Straßenverzeichnisses für alle Stadtteile übernehmen.
+- **Kinder**: dieses Jahr nicht (feste Gruppe).
+- **Geräte**: Planung am Laptop, Begleitung auf dem **iPad** der Begleitfahrerin (Safari, „Zum Home-Bildschirm“), Android-Handy als Reserve.
+
+## 8. Stand
+
+- **E1 umgesetzt** (26.12.): Gerüst, Excel-Import (Besuche + Straßenverzeichnis, Abgleich bei erneutem Import), Verzeichnis mit Suche/Filtern/Bezirksgruppen, Karte je Familie (Status, Ausschluss-/Wunschzeiten je Tag mit Uhrzeit, Kontakt, Merkmale, Historie), verschlüsselte Übertragungsdatei mit Abgleich (jüngere Änderung gewinnt), Aktionstage mit Startzeit.
+- Telefonnummern ohne führende 0 erhalten für Anruf/WhatsApp die Ortsvorwahl (Einstellung, Standard 05662).
