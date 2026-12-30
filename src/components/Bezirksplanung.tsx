@@ -6,6 +6,7 @@ import {
   anzeigeName,
   leereTeilnahme,
   ortsNamen,
+  strassenAnzeige,
 
   suchText,
   TAG_LABEL,
@@ -17,6 +18,7 @@ import {
 import { konflikte, uhrzeit } from '../plan'
 import type { Haushalt, Teilnahme } from '../types'
 import MitteilungEingabe from './MitteilungEingabe'
+import { KontaktEditor, ZeitenEditor } from './Editoren'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
 
@@ -64,6 +66,10 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   }, [strassen])
 
 
+  const strassenOptionen = useMemo(
+    () => strassen.map((s) => `${strassenAnzeige(s.name, ortsKuerzel)} (${s.ortName})`).sort((x, y) => x.localeCompare(y, 'de')),
+    [strassen, ortsKuerzel],
+  )
   const aktiveTage = aktion.tage.filter((d) => d.aktiv).map((d) => d.tag)
   const teilnahme = (id: string): Teilnahme => tMap.get(id) ?? leereTeilnahme(id)
   const setT = (t: Teilnahme, teil: Partial<Teilnahme>) => api.setTeilnahme({ ...t, ...teil, geaendert: Date.now() })
@@ -222,6 +228,14 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
               <summary>Protokoll ({api.store.protokoll.filter((x) => x.haushaltId === h.id && !x.geloescht).length})</summary>
               <FamilienProtokoll api={api} haushaltId={h.id} />
             </details>
+            <details className="p-reihe-details">
+              <summary>Wunsch- und Ausschlusszeiten{zeitenKurz(t) ? ` (${zeitenKurz(t)})` : ''}</summary>
+              <ZeitenEditor api={api} h={h} t={t} />
+            </details>
+            <details className="p-reihe-details">
+              <summary>Kontaktdaten</summary>
+              <KontaktEditor api={api} h={h} t={t} ortsKuerzel={ortsKuerzel} strassenListeId="strassen-liste-plan" />
+            </details>
           </div>
         )}
       </Fragment>
@@ -312,6 +326,11 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
 
   return (
     <div className="bezirksplanung">
+      <datalist id="strassen-liste-plan">
+        {strassenOptionen.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
       <div className="p-werkzeug">
         <div className="segment">
           <button className={tagFilter === 'alle' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter('alle')}>

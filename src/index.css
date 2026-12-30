@@ -942,3 +942,15 @@ button.klapp-text {
     grid-column: 1 / 3;
   }
 }
+.editor {
+  padding: 0.2rem 0 0.4rem;
+}
+.editor .von-bis .zeitfeld {
+  width: 3.6rem;
+}
+.p-reihe-details > summary {
+  font-size: 12px;
+}
+.p-reihe-details[open] > summary {
+  color: var(--gold);
+}
