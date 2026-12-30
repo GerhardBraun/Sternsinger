@@ -193,6 +193,24 @@ export default function App() {
     [store],
   )
 
+  // Ankerzeiten halten ihren Tag fest (Benutzerentscheidung 30.12.): Ankerzeiten ohne feste Zuordnung
+  // – aus älteren Ständen oder eingelesenen Dateien – werden in ihrem jetzigen Abschnitt fest eingeordnet
+  useEffect(() => {
+    if (!ergebnis) return
+    const ohneTag = (t: Teilnahme) => !!t.anker && !t.fest && ergebnis.zuordnung.has(t.haushaltId)
+    if (!ref.current?.teilnahmen.some(ohneTag)) return
+    const jetzt = Date.now()
+    const neu = aendern((s) => ({
+      ...s,
+      teilnahmen: s.teilnahmen.map((t) => {
+        const z = ohneTag(t) ? ergebnis.zuordnung.get(t.haushaltId) : undefined
+        if (!z) return t
+        return { ...t, fest: z.num > 0 ? { tag: z.tag, num: z.num, teil: true } : { tag: z.tag, num: 0 }, geaendert: jetzt }
+      }),
+    }))
+    if (neu) void saveTeilnahmen(neu.aktion.jahr, neu.teilnahmen)
+  }, [ergebnis, aendern])
+
   const api = useMemo<StoreApi | null>(
     () =>
       store && ergebnis

@@ -134,8 +134,11 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     const andere = a.besuche.filter((b) => b.haushaltId !== hid)
     if (!t.anker && andere.length && !andere.some((b) => b.anker))
       return setRueckfrage({ hid, a, tag: a.tag, zeit: r.zeit, mitnehmbar: andere.map((b) => b.haushaltId), gleicherTag: true })
-    setT(t, { anker: r.zeit })
+    // die Ankerzeit hält ihren Tag fest: Besuch fest in diesen Abschnitt
+    setT(t, { anker: r.zeit, fest: festIn(a) })
   }
+  const festIn = (a: Abschnitt): { tag: number; num: number; teil?: boolean } =>
+    a.num > 0 ? { tag: a.tag, num: a.num, teil: true } : { tag: a.tag, num: 0 }
   const naechsteNum = (bez: number, tag: number) =>
     Math.max(0, ...(erg.tage.find((d) => d.tag === tag)?.abschnitte ?? []).filter((x) => x.bez === bez).map((x) => x.num)) + 1
   const verlegen = (ganz: boolean) => {
@@ -143,7 +146,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     const { hid, a, tag, zeit, mitnehmbar, gleicherTag } = rueckfrage
     setRueckfrage(null)
     if (gleicherTag) {
-      if (ganz) setT(teilnahme(hid), { anker: zeit })
+      if (ganz) setT(teilnahme(hid), { anker: zeit, fest: festIn(a) })
       else setT(teilnahme(hid), { anker: zeit, fest: { tag, num: naechsteNum(a.bez, tag), teil: true } })
       return
     }
@@ -494,7 +497,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         </section>
       )}
       <p className="hinweis">
-        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).
+        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; jede Ankerzeit hält ihren Tag fest; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).
         ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>
