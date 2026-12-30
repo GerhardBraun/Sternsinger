@@ -10,7 +10,8 @@ import {
 
   suchText,
   TAG_LABEL,
-  telefonVoll,
+  telefonAnzeige,
+  telefonNummern,
   telLink,
   wochentag,
   zeitenKurz,
@@ -27,13 +28,17 @@ const dauer = (min: number) => (min % 60 === 0 ? `${min / 60} h` : min > 60 ? `$
 
 /** Kontaktangaben kompakt: Telefon, Mobil (💬 = WhatsApp), E-Mail */
 export function Kontakt({ h, vorwahl }: { h: Haushalt; vorwahl: string }) {
-  const tel = telefonVoll(h.telefon, vorwahl)
+  const tel = telefonAnzeige(h.telefon, vorwahl)
   return (
     <span className="kontakt" onClick={(e) => e.stopPropagation()}>
-      {tel && <a href={telLink(h.telefon, vorwahl)}>{tel}</a>}
+      {telefonNummern(h.telefon, vorwahl).map((n) => (
+        <a key={n.link} href={n.link}>
+          {n.anzeige}
+        </a>
+      ))}
       {h.mobil && (
         <a href={telLink(h.mobil, vorwahl)} title={h.whatsapp ? 'Mobil – WhatsApp möglich' : 'Mobil'}>
-          📱{telefonVoll(h.mobil, vorwahl)}
+          📱{telefonAnzeige(h.mobil, vorwahl)}
           {h.whatsapp && '💬'}
         </a>
       )}

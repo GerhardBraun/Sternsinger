@@ -11,7 +11,7 @@ import {
   strassenAnzeige,
   suchText,
   TAG_LABEL,
-  telefonVoll,
+  telefonAnzeige,
   telLink,
   whatsappLink,
   wochentag,
@@ -175,7 +175,7 @@ export default function Planung({ api }: { api: StoreApi }) {
 
   const detail = (h: Haushalt, tag?: number, min?: number, e?: PlanEintrag) => {
     const t = tMap.get(h.id)
-    const tel = telefonVoll(h.telefon, aktion.vorwahl)
+    const tel = telefonAnzeige(h.telefon, aktion.vorwahl)
     return (
       <div className="p-detail" onClick={(ev) => ev.stopPropagation()}>
         <div className="p-reihe">

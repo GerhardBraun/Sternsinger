@@ -12,6 +12,7 @@ import {
   ortsNamen,
   strassenAnzeige,
   suchText,
+  telefonAnzeige,
 } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Status } from '../types'
 import { geplantText, type Verplanung } from '../plan'
@@ -270,7 +271,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                       <td onClick={umschalten} className="gedimmt">
                         {h.ort} {api.ergebnis.bezirkVon.get(h.id) ?? h.bezirk ?? '–'}
                       </td>
-                      <td>{h.telefon}</td>
+                      <td>{telefonAnzeige(h.telefon, api.store.aktion.vorwahl)}</td>
                       <td>
                         <input
                           type="checkbox"

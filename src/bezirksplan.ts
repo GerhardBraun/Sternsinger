@@ -232,10 +232,11 @@ export function berechnePlan(
     if (!erlaubt.length) nichtEinplanbar.push(h.id)
     else frei.set(bez, [...(frei.get(bez) ?? []), { id: h.id, erlaubt }])
   }
-  // freie Familien: möglichst wenige Abschnitte je Bezirk, dann jeweils der früheste gewählte Tag
+  // freie Familien: möglichst wenige Abschnitte je Bezirk, dann jeweils der früheste gewählte Tag.
+  // Nur ihre eigenen Wunsch-/Ausschlusszeiten zählen: von Hand festgelegte Besuche (Abschnittsfeld, ⊕,
+  // Ankerzeit) ziehen freie Besuche nicht mit – diese bleiben im bisherigen Standardabschnitt (Benutzer 30.12.)
   for (const [bez, liste] of frei) {
-    const vorhanden = new Set([...gruppen.keys()].filter((k) => k.startsWith(`${bez}.`) && k.endsWith('.0')).map((k) => Number(k.split('.')[1])))
-    const tage = wenigsteTage(vorhanden, liste.map((x) => x.erlaubt))
+    const tage = wenigsteTage(new Set(), liste.map((x) => x.erlaubt))
     for (const { id, erlaubt } of liste) setzen(id, { bez, tag: erlaubt.find((t) => tage.has(t))!, num: 0 })
   }
 

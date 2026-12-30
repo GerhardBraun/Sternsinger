@@ -16,7 +16,9 @@ export function zeitenKurz(t: Teilnahme | undefined): string {
 }
 
 /** Nummer für WhatsApp: Mobil, sonst Telefon */
-export const waNummer = (h: Haushalt) => h.mobil || h.telefon
+/** Nummer für WhatsApp: Mobil, sonst eine Handynummer im Telefonfeld, sonst das Telefonfeld */
+export const waNummer = (h: Haushalt) =>
+  h.mobil || telefonTeile(h.telefon).find((t) => /^\s*(\+49\s*|0)1[5-7]/.test(t)) || h.telefon
 
 const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 const WOCHENTAGE_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
@@ -78,11 +80,60 @@ export function anzeigeName(h: Haushalt): string {
 }
 
 /** Telefonnummer mit Vorwahl (Nummern ohne führende 0 sind Ortsnetz-Nummern) */
+/**
+ * Mehrere Nummern in einem Feld trennen: „1234 od. 0171-…“, „… o. …“, „…, …“, „1234/0171…“
+ * (nach „/“ beginnt mit 0 eine eigene Nummer; sonst ist „/“ die Trennung der Vorwahl)
+ */
+export function telefonTeile(telefon: string): string[] {
+  return telefon
+    .split(/\s*(?:\bod(?:er)?\.?|\bo\.|,|;)\s*/i)
+    .flatMap((t) => {
+      const m = t.match(/^\s*([1-9][\d\s]*?)\s*\/\s*(0[\d\s/-]+)$/)
+      return m ? [m[1], m[2]] : [t]
+    })
+    .filter((t) => /\d/.test(t))
+}
+
+/** erste Nummer vollständig (ohne Trennzeichen), ohne führende 0 mit Ortsvorwahl */
 export function telefonVoll(telefon: string, vorwahl: string): string {
-  const t = telefon.replace(/[^\d+]/g, '')
+  const t = (telefonTeile(telefon)[0] ?? '').replace(/[^\d+]/g, '')
   if (!t) return ''
   if (t.startsWith('+') || t.startsWith('0')) return t
   return vorwahl + t
+}
+
+/** alle Nummern eines Feldes mit Anzeige und tel:-Link */
+export function telefonNummern(telefon: string, vorwahl: string): { anzeige: string; link: string }[] {
+  return telefonTeile(telefon).map((t) => ({ anzeige: telefonAnzeige(t, vorwahl), link: telLink(t, vorwahl) }))
+}
+
+/** Vorwahlen der Umgebung und großer Städte; sonst gilt 0 + 4 Ziffern (die häufigste Länge) */
+const VORWAHLEN = [
+  '030', '040', '069', '089', '0201', '0211', '0221', '0228', '0231', '0341', '0351', '0511', '0561', '0621', '0711',
+  '05603', '05605', '05622', '05661', '05662', '05663', '05664', '05665', '05681', '05683', '05684', '05686', '06691',
+]
+
+/** Anzeige mit abgesetzter Vorwahl, z. B. „05662 1234“, „0171 2345678“, „+49 5662 1234“ */
+export function telefonAnzeige(telefon: string, vorwahl: string): string {
+  const teile = telefonTeile(telefon)
+  if (teile.length > 1) return teile.map((t) => telefonAnzeige(t, vorwahl)).join(' · ')
+  const voll = telefonVoll(telefon, vorwahl)
+  if (!voll) return ''
+  // im Original schon abgesetzt (Leerzeichen, /, -)? dann diese Stelle übernehmen
+  const m = telefon.trim().match(/^(0[\d\s]*?\d)\s*[/-]\s*(.+)$|^(0\d{2,5})\s+(\d[\d\s]*)$/)
+  if (m) {
+    const vw = (m[1] ?? m[3]).replace(/\s/g, '')
+    const rest = (m[2] ?? m[4]).replace(/[^\d]/g, '')
+    if (vw.startsWith('0') || vw.startsWith('+')) return `${vw} ${rest}`
+  }
+  if (voll.startsWith('+')) {
+    const land = voll.startsWith('+49') ? '+49' : voll.slice(0, 3)
+    const rest = telefonAnzeige('0' + voll.slice(land.length), '')
+    return `${land} ${rest.slice(1)}`
+  }
+  if (!voll.startsWith('0')) return voll
+  const vw = /^01[5-7]/.test(voll) ? voll.slice(0, 4) : VORWAHLEN.find((v) => voll.startsWith(v)) ?? voll.slice(0, 5)
+  return voll.length > vw.length ? `${vw} ${voll.slice(vw.length)}` : voll
 }
 
 export function telLink(telefon: string, vorwahl: string): string {

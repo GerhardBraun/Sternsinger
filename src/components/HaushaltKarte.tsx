@@ -1,5 +1,5 @@
 import type { StoreApi } from '../App'
-import { codeText, STATUS_REIHE, historienJahre, TAG_LABEL, telefonVoll, telLink, waNummer, whatsappLink } from '../logic'
+import { codeText, STATUS_REIHE, historienJahre, TAG_LABEL, telefonAnzeige, telefonNummern, waNummer, whatsappLink } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Teilnahme } from '../types'
 import { uhrzeit } from '../plan'
 import { KontaktEditor, ZeitenEditor } from './Editoren'
@@ -27,7 +27,7 @@ export default function HaushaltKarte({
   const setH = (teil: Partial<Haushalt>) => api.setHaushalt({ ...h, ...teil, geaendert: Date.now() })
   const setT = (teil: Partial<Teilnahme>) => api.setTeilnahme({ ...t, ...teil, geaendert: Date.now() })
 
-  const tel = telefonVoll(h.telefon, vorwahl)
+  const tel = telefonAnzeige(h.telefon, vorwahl)
   const jahre = historienJahre(h)
   const geplant = api.ergebnis.zuordnung.get(h.id)
 
@@ -47,11 +47,11 @@ export default function HaushaltKarte({
       </div>
 
       <div className="karte-zeile">
-        {tel && (
-          <a className="knopf" href={telLink(h.telefon, vorwahl)}>
-            ☎ {tel}
+        {telefonNummern(h.telefon, vorwahl).map((n) => (
+          <a key={n.link} className="knopf" href={n.link}>
+            ☎ {n.anzeige}
           </a>
-        )}
+        ))}
         {tel && h.whatsapp && (
           <a className="knopf wa" href={whatsappLink(waNummer(h), vorwahl)} target="_blank" rel="noreferrer">
             WhatsApp
