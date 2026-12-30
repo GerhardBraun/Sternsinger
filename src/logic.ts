@@ -8,6 +8,11 @@ export function leereTeilnahme(haushaltId: string): Teilnahme {
 
 export const TAG_LABEL = (tag: number) => `${tag}.1.`
 
+const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+const WOCHENTAGE_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
+export const wochentag = (jahr: number, tag: number) => WOCHENTAGE[new Date(jahr, 0, tag).getDay()]
+export const wochentagLang = (jahr: number, tag: number) => WOCHENTAGE_LANG[new Date(jahr, 0, tag).getDay()]
+
 /**
  * Besuchscode aus der Excel-Datei entschlüsseln.
  * TSM = Tag T.1., Uhrzeit 1S:M0 (124 → 1.1. 12:40).

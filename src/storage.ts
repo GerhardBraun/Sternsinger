@@ -1,10 +1,12 @@
 import { del, get, set } from 'idb-keyval'
-import type { Aktion, Haushalt, Strasse, Teilnahme } from './types'
+import type { Aktion, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme } from './types'
 
 const K_AKTION = 'aktion'
 const K_STRASSEN = 'strassen'
 const K_HAUSHALTE = 'haushalte'
 const teilnahmenKey = (jahr: number) => `teilnahmen-${jahr}`
+const planKey = (jahr: number) => `plan-${jahr}`
+const protokollKey = (jahr: number) => `protokoll-${jahr}`
 
 export function standardAktion(): Aktion {
   // Aktion beginnt am Neujahrstag des kommenden Jahres (ab Oktober gerechnet)
@@ -46,6 +48,23 @@ export async function saveTeilnahmen(jahr: number, t: Teilnahme[]): Promise<void
   await set(teilnahmenKey(jahr), t)
 }
 
+export function leererPlan(jahr: number): Plan {
+  return { jahr, tage: {}, gruppen: {}, geaendert: 0 }
+}
+export async function loadPlan(jahr: number): Promise<Plan> {
+  return (await get<Plan>(planKey(jahr))) ?? leererPlan(jahr)
+}
+export async function savePlan(p: Plan): Promise<void> {
+  await set(planKey(p.jahr), p)
+}
+
+export async function loadProtokoll(jahr: number): Promise<ProtokollEintrag[]> {
+  return (await get<ProtokollEintrag[]>(protokollKey(jahr))) ?? []
+}
+export async function saveProtokoll(jahr: number, p: ProtokollEintrag[]): Promise<void> {
+  await set(protokollKey(jahr), p)
+}
+
 export async function allesLoeschen(jahr: number): Promise<void> {
-  await Promise.all([del(K_AKTION), del(K_STRASSEN), del(K_HAUSHALTE), del(teilnahmenKey(jahr))])
+  await Promise.all([del(K_AKTION), del(K_STRASSEN), del(K_HAUSHALTE), del(teilnahmenKey(jahr)), del(planKey(jahr)), del(protokollKey(jahr))])
 }

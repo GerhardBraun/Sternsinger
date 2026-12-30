@@ -66,6 +66,57 @@ export interface Teilnahme {
   status: Status
   zeiten: Zeitangabe[]
   notiz: string
+  /** zuletzt mitgeteilte Besuchszeit, z. B. 1.1. 14:40 ± 2 Viertelstunden (Verlauf im Protokoll) */
+  mitgeteilt?: Mitteilung
+  /** protokollierte Besuchszeit (tatsächlich erfolgt) */
+  besucht?: { tag: number; zeit: string; erfasst: number }
+  geaendert: number
+}
+
+export interface Mitteilung {
+  tag: number
+  /** „HH:MM“ */
+  zeit: string
+  /** Viertelstunden-Slots vor bzw. nach der (auf die Viertelstunde gerundeten) Zeit */
+  vor: number
+  nach: number
+  /** Zeitpunkt der Mitteilung (ms) */
+  erfasst: number
+  /** veraltet: Toleranz in Minuten (Stand E2) */
+  toleranz?: number
+}
+
+export type ProtokollArt = 'mitteilung' | 'zeiten' | 'status' | 'notiz' | 'allgemein'
+
+/** Kommunikationsprotokoll: je Familie (haushaltId) oder allgemein (ohne haushaltId) */
+export interface ProtokollEintrag {
+  id: string
+  haushaltId?: string
+  art: ProtokollArt
+  text: string
+  /** Zeitpunkt (ms); bei automatischen Einträgen = letzte Aktualisierung */
+  geaendert: number
+  /** automatisch erzeugt (Status, Zeiten, Mitteilung) */
+  auto?: boolean
+  geloescht?: boolean
+}
+
+/** Eintrag einer Tagesliste. Einträge mit gleicher gruppeId stehen zusammen und werden gemeinsam verschoben. */
+export type PlanEintrag =
+  | { id: string; typ: 'besuch'; haushaltId: string; gruppeId?: string }
+  | { id: string; typ: 'puffer'; slots: number; text?: string; gruppeId?: string }
+  | { id: string; typ: 'pause'; slots: number; text?: string; gruppeId?: string }
+
+export interface Gruppe {
+  titel: string
+  zu?: boolean
+}
+
+export interface Plan {
+  jahr: number
+  /** Schlüssel = Tag („1“…„6“) */
+  tage: Record<string, PlanEintrag[]>
+  gruppen: Record<string, Gruppe>
   geaendert: number
 }
 
@@ -93,4 +144,6 @@ export interface Datenstand {
   strassen: Strasse[]
   haushalte: Haushalt[]
   teilnahmen: Teilnahme[]
+  plan?: Plan
+  protokoll?: ProtokollEintrag[]
 }

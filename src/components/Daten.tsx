@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { StoreApi } from '../App'
 import { abgleichen as excelAbgleichen, excelLesen, type ImportErgebnis } from '../excelImport'
 import { TAG_LABEL } from '../logic'
-import { allesLoeschen, standardAktion } from '../storage'
+import { allesLoeschen, leererPlan, standardAktion } from '../storage'
 import { abgleichen, dateiAusgeben, dateiname, entschluesseln, verschluesseln, type Abgleich } from '../uebertragung'
 import type { Aktion, Datenstand } from '../types'
 
@@ -10,7 +10,8 @@ const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 const GERAET_KEY = 'sternsinger.geraet'
 
 export default function Daten({ api }: { api: StoreApi }) {
-  const { aktion, haushalte, strassen, teilnahmen } = api.store
+  const { aktion, haushalte, strassen, teilnahmen, plan, protokoll } = api.store
+  const [gesichert, setGesichert] = useState(() => Number(localStorage.getItem('sternsinger.gesichert') ?? 0))
   const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null)
 
   // ---- Excel ----
@@ -65,10 +66,14 @@ export default function Daten({ api }: { api: StoreApi }) {
       strassen,
       haushalte,
       teilnahmen,
+      plan,
+      protokoll,
     }
     try {
       const inhalt = await verschluesseln(stand, passwort)
       const wie = await dateiAusgeben(inhalt, dateiname(geraet || 'geraet'))
+      localStorage.setItem('sternsinger.gesichert', String(Date.now()))
+      setGesichert(Date.now())
       setMeldung({ text: wie === 'geteilt' ? 'Datei geteilt.' : 'Datei gespeichert (Download-Ordner).' })
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setMeldung({ text: (e as Error).message, fehler: true })
@@ -152,7 +157,11 @@ export default function Daten({ api }: { api: StoreApi }) {
       </section>
 
       <section>
-        <h2>Übertragung Laptop ↔ iPad/Handy</h2>
+        <h2>Übertragung Laptop ↔ iPad/Handy · Sicherung</h2>
+        <p className={gesichert && Date.now() - gesichert < 3 * 3600e3 ? 'hinweis' : 'hinweis warn'}>
+          Letzte Datei ausgegeben: {gesichert ? new Date(gesichert).toLocaleString('de-DE') : 'noch nie'} – die Datei
+          ist zugleich die Sicherung (z. B. in OneDrive ablegen).
+        </p>
         <p className="hinweis">
           Die Datei ist mit dem Passwort verschlüsselt. Beim Einlesen gewinnt je Familie die jüngere Änderung.
         </p>
@@ -185,7 +194,8 @@ export default function Daten({ api }: { api: StoreApi }) {
         {abgleich && (
           <div className="vorschau">
             <p>
-              {abgleich.neu} neu · {abgleich.geaendert} jünger als hier · {abgleich.unveraendert} unverändert
+              {abgleich.neu} neu · {abgleich.geaendert} jünger als hier · {abgleich.unveraendert} unverändert ·{' '}
+              {abgleich.planNeuer ? 'Tagesplanung ist jünger und wird übernommen' : 'Tagesplanung bleibt'}
             </p>
             <button onClick={abgleichUebernehmen}>übernehmen</button>{' '}
             <button className="klein" onClick={() => setAbgleich(null)}>
@@ -246,7 +256,8 @@ export default function Daten({ api }: { api: StoreApi }) {
           onClick={async () => {
             if (!confirm('Alle Daten auf diesem Gerät löschen?')) return
             await allesLoeschen(aktion.jahr)
-            await api.ersetzen({ aktion: standardAktion(), strassen: [], haushalte: [], teilnahmen: [] })
+            const a = standardAktion()
+            await api.ersetzen({ aktion: a, strassen: [], haushalte: [], teilnahmen: [], plan: leererPlan(a.jahr), protokoll: [] })
             setMeldung({ text: 'Alle Daten gelöscht.' })
           }}
         >

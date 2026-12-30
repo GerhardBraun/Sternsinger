@@ -5,6 +5,7 @@ import {
   anzeigeName,
   haushaltVergleich,
   leereTeilnahme,
+  STATUS_REIHE,
   letzterBesuch,
   neueId,
   ortsNamen,
@@ -13,9 +14,12 @@ import {
   TAG_LABEL,
 } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Status, type Teilnahme } from '../types'
+import { geplanteZeiten, geplantText, type Verplanung } from '../plan'
+import { mitteilungText, slotText } from '../mitteilung'
 import HaushaltKarte from './HaushaltKarte'
 
 type StatusFilter = 'alle' | Status
+type SortSpalte = 'name' | 'vorname' | 'strasse' | 'bezirk' | 'telefon' | 'whatsapp' | 'status' | 'geplant' | 'mitgeteilt'
 
 function zeitenKurz(t: Teilnahme): string {
   return t.zeiten
@@ -27,13 +31,22 @@ function zeitenKurz(t: Teilnahme): string {
 }
 
 export default function Verzeichnis({ api }: { api: StoreApi }) {
-  const { haushalte, teilnahmen, strassen } = api.store
+  const { haushalte, teilnahmen, strassen, plan, aktion } = api.store
+  const verplant = useMemo(() => geplanteZeiten(plan, aktion), [plan, aktion])
   const [suche, setSuche] = useState('')
   const [ort, setOrt] = useState('alle')
   const [status, setStatus] = useState<StatusFilter>('alle')
   const [gestrichene, setGestrichene] = useState(false)
   const [offen, setOffen] = useState<string | null>(null)
   const [neuId, setNeuId] = useState<string | null>(null)
+  const [ansicht, setAnsichtRoh] = useState<'bezirke' | 'tabelle'>(
+    () => (localStorage.getItem('sternsinger.ansicht') as 'bezirke' | 'tabelle') ?? 'bezirke',
+  )
+  const setAnsicht = (a: 'bezirke' | 'tabelle') => {
+    setAnsichtRoh(a)
+    localStorage.setItem('sternsinger.ansicht', a)
+  }
+  const [sortierung, setSortierung] = useState<{ nach: SortSpalte; ab: boolean }>({ nach: 'bezirk', ab: false })
 
   const orte = useMemo(() => ortsNamen(strassen), [strassen])
   const ortsKuerzel = useMemo(() => new Set(orte.keys()), [orte])
@@ -63,6 +76,54 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
       )
       .sort(haushaltVergleich)
   }, [aktive, suche, ort, status, gestrichene, tMap, ortsKuerzel, neuId])
+
+  const tabelle = useMemo(() => {
+    const wert = (h: Haushalt): string | number => {
+      const t = tMap.get(h.id)
+      switch (sortierung.nach) {
+        case 'name':
+          return suchText(`${h.name} ${h.vorname}`)
+        case 'vorname':
+          return suchText(`${h.vorname} ${h.name}`)
+        case 'strasse':
+          return suchText(`${strassenAnzeige(h.strasse, ortsKuerzel)} ${h.hnr.padStart(4, '0')}`)
+        case 'telefon':
+          return h.telefon
+        case 'whatsapp':
+          return h.whatsapp ? 0 : 1
+        case 'status':
+          return STATUS_REIHE.indexOf(t?.status ?? 'offen')
+        case 'geplant': {
+          const v = verplant.get(h.id)?.[0]
+          return v ? v.tag * 10000 + v.min : 999999
+        }
+        case 'mitgeteilt':
+          return t?.mitgeteilt ? t.mitgeteilt.tag * 10000 + Number(t.mitgeteilt.zeit.replace(':', '')) : 999999
+        default:
+          return 0
+      }
+    }
+    const l = [...liste]
+    if (sortierung.nach !== 'bezirk')
+      l.sort((a, b) => {
+        const x = wert(a)
+        const y = wert(b)
+        const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'de')
+        return c || haushaltVergleich(a, b)
+      })
+    if (sortierung.ab) l.reverse()
+    return l
+  }, [liste, sortierung, tMap, verplant, ortsKuerzel])
+
+  const kopfZelle = (nach: SortSpalte, text: string) => (
+    <th
+      className={sortierung.nach === nach ? 'sortiert' : ''}
+      onClick={() => setSortierung((s) => ({ nach, ab: s.nach === nach ? !s.ab : false }))}
+    >
+      {text}
+      {sortierung.nach === nach ? (sortierung.ab ? ' ▲' : ' ▼') : ''}
+    </th>
+  )
 
   const zaehlung = useMemo(() => {
     const z: Record<Status, number> = { offen: 0, nicht_erreicht: 0, zugesagt: 0, abgesagt: 0 }
@@ -154,6 +215,14 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
           <input type="checkbox" checked={gestrichene} onChange={(e) => setGestrichene(e.target.checked)} />
           gestrichene
         </label>
+        <div className="segment">
+          <button className={ansicht === 'bezirke' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setAnsicht('bezirke')}>
+            nach Bezirken
+          </button>
+          <button className={ansicht === 'tabelle' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setAnsicht('tabelle')}>
+            Tabelle
+          </button>
+        </div>
         <button onClick={neu}>+ neue Familie</button>
       </div>
 
@@ -169,6 +238,84 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
         </div>
       )}
 
+      {ansicht === 'tabelle' && (
+        <table className="v-tabelle">
+          <thead>
+            <tr>
+              {kopfZelle('name', 'Name')}
+              {kopfZelle('vorname', 'Vorname')}
+              {kopfZelle('strasse', 'Adresse')}
+              {kopfZelle('bezirk', 'Ort · Bez.')}
+              {kopfZelle('telefon', 'Telefon')}
+              {kopfZelle('whatsapp', 'WA')}
+              {kopfZelle('status', 'Status')}
+              <th>Zeiten</th>
+              {kopfZelle('geplant', 'geplant')}
+              {kopfZelle('mitgeteilt', 'mitgeteilt')}
+            </tr>
+          </thead>
+          <tbody>
+            {tabelle
+              .filter((h) => h.id !== neuId)
+              .map((h) => {
+                const t = teilnahme(h.id)
+                const istOffen = offen === h.id
+                const umschalten = () => setOffen(istOffen ? null : h.id)
+                return (
+                  <Fragment key={h.id}>
+                    <tr className={`st-${t.status} ${h.gestrichen ? 'gestrichen' : ''} ${istOffen ? 'offen' : ''}`}>
+                      <td className="name" onClick={umschalten}>
+                        <span className="punkt" /> {h.name || '(ohne Namen)'}
+                      </td>
+                      <td onClick={umschalten}>{h.vorname}</td>
+                      <td onClick={umschalten}>{adresse(h, ortsKuerzel)}</td>
+                      <td onClick={umschalten} className="gedimmt">
+                        {h.ort} {h.bezirk ?? '–'}
+                      </td>
+                      <td>{h.telefon}</td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={h.whatsapp}
+                          onChange={(e) => api.setHaushalt({ ...h, whatsapp: e.target.checked, geaendert: Date.now() })}
+                        />
+                      </td>
+                      <td>
+                        <select
+                          className={`mini st-sel-${t.status}`}
+                          value={t.status}
+                          onChange={(e) => api.setTeilnahme({ ...t, status: e.target.value as Status, geaendert: Date.now() })}
+                        >
+                          {STATUS_REIHE.map((s) => (
+                            <option key={s} value={s}>
+                              {STATUS_LABEL[s]}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="zeiten" onClick={umschalten}>
+                        {zeitenKurz(t)}
+                      </td>
+                      <td className="geplant" onClick={umschalten}>
+                        {(verplant.get(h.id) ?? []).map((v: Verplanung) => geplantText(v)).join(', ')}
+                      </td>
+                      <td onClick={umschalten} title={t.mitgeteilt ? mitteilungText(t.mitgeteilt) : ''}>
+                        {t.mitgeteilt ? `${t.mitgeteilt.tag}.1. ${slotText(t.mitgeteilt)}` : ''}
+                      </td>
+                    </tr>
+                    {istOffen && (
+                      <tr>
+                        <td colSpan={10}>{karte(h)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
+          </tbody>
+        </table>
+      )}
+
+      {ansicht === 'bezirke' && (
       <div className="liste">
         {liste
           .filter((h) => h.id !== neuId)
@@ -193,6 +340,11 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                     {h.tagesabschluss && <span title="Tagesabschluss">🍽</span>}
                     {h.whatsapp && <span title="WhatsApp">💬</span>}
                     <span className="zeiten">{zeitenKurz(t)}</span>
+                    {verplant.get(h.id)?.map((v) => (
+                      <span key={v.eintragId} className="geplant" title="geplant">
+                        📅 {geplantText(v)}
+                      </span>
+                    ))}
                     <span className="vorjahr">{letzterBesuch(h)}</span>
                   </span>
                 </div>
@@ -201,6 +353,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
             )
           })}
       </div>
+      )}
     </div>
   )
 }

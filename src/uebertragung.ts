@@ -1,4 +1,4 @@
-import type { Datenstand, Haushalt, Teilnahme } from './types'
+import type { Datenstand, Haushalt, Plan, ProtokollEintrag, Teilnahme } from './types'
 
 /**
  * Verschlüsselte Übertragungsdatei: PBKDF2 (SHA-256) → AES-GCM 256.
@@ -72,10 +72,14 @@ export async function entschluesseln(inhalt: string, passwort: string): Promise<
 }
 
 export interface Abgleich {
-  stand: Omit<Datenstand, 'format' | 'version' | 'exportiert'>
+  stand: Omit<Datenstand, 'format' | 'version' | 'exportiert' | 'plan' | 'protokoll'> & {
+    plan: Plan
+    protokoll: ProtokollEintrag[]
+  }
   neu: number
   geaendert: number
   unveraendert: number
+  planNeuer: boolean
 }
 
 function mischen<T extends { geaendert: number }>(lokal: T[], fremd: T[], id: (t: T) => string) {
@@ -110,9 +114,18 @@ export function abgleichen(lokal: Abgleich['stand'], fremd: Datenstand): Abgleic
       strassen: fremd.strassen.length ? fremd.strassen : lokal.strassen,
       haushalte: h.liste,
       teilnahmen: t.liste,
+      plan:
+        fremd.plan && fremd.plan.jahr === lokal.aktion.jahr && fremd.plan.geaendert > lokal.plan.geaendert
+          ? fremd.plan
+          : lokal.plan,
+      protokoll:
+        fremd.aktion.jahr === lokal.aktion.jahr
+          ? mischen<ProtokollEintrag>(lokal.protokoll, fremd.protokoll ?? [], (x) => x.id).liste
+          : lokal.protokoll,
     },
     neu: h.neu + t.neu,
     geaendert: h.geaendert + t.geaendert,
+    planNeuer: !!fremd.plan && fremd.plan.jahr === lokal.aktion.jahr && fremd.plan.geaendert > lokal.plan.geaendert,
     unveraendert: h.unveraendert + t.unveraendert,
   }
 }

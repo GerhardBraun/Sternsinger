@@ -51,3 +51,22 @@ Zum Vergleich können die Ergebnisse der vergangenen Jahre aus einer Excel-Datei
 ## Liste für die Ausstellung von Spendenquittungen
 sortiert nach Datum des Spendeneingangs (Besuch- bzw. Überweisungstag)
 Spenden unter 50 Euro werden am Ende des Tages aufgeführt; da wird abgewogen, ob eine Bescheinigung ausgestellt wird oder nicht.
+
+# Anforderung und Wünsche für die Funktionalität (aktualisiert und erweitert am 30.12. um 6:00h)
+## Personenverzeichnis
+- Listenansicht für schnellen Überblick und Anpassungen
+- verschieden sortierbar, z.B. auch nach Vornamen zum Abgleich mit WhatsApp-Broadcast
+## Kommunikationsprotokoll
+- mit Zeitstempel versehen, weil Änderungen von Mitteilungen und Absprachen im Lauf der Aktion möglich sind: mitgeteilte Besuchszeit, Mitteilung von Wunsch- und Ausschlusszeiten
+- freies oder allgemeines Kommunikationsprotokoll, in dem Mitteilungen und Absprachen festgehalten werden können, die über das in eigenen Feldern Festgehaltene hinausgehen, z.B. Info über WhatsApp-Broadcast
+## verschiedene Felder für die Besuchszeit
+- geplante Zeit (dynamisch im Laufe des Planungsprozesses)
+- mitgeteilte Besuchszeit: Wenn die Planung entsprechend fortgeschritten ist, werden die Besuchten entsprechend informiert; mit Zeitstempel versehen, weil im Lauf der Planung oder auch der Tour Änderungen vorkommen können, die eine aktualisierte Mitteilung erfordern (z.B. spätere oder frühere Ankunft als zuletzt mitgeteilt)
+- protokollierte Besuchszeit, wenn der Besuch tatsächlich erfolgt ist
+## verschiedene Zeitslots
+- in der Planung 10-Minuten-Slots
+- in der Mitteilung Viertelstunden-Slots
+- mitgeteilt wird üblicherweise ein Zeitfenster von einer halben Stunde (zwei Viertelstunden-Slots) vorher und nachher
+- 14:10 und 14:20 werden dabei wie 14:15 behandelt, 14:40 und 14:50 wie 14:45 - und analog
+- beim Protokollieren der mitgeteilten Besuchszeit wird also notiert: 14:40 plus/minus 2 (Viertelstunden-Slots), wobei ich mit Buttons die Zahl der Slots bei Bedarf anpassen kann. Die Eingabefelder sollten etwa so aussehen:
+[3] [2] [1] [Eingabefeld geplante Uhrzeit] [1] [2] [3]

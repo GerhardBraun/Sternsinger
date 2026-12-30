@@ -1,7 +1,10 @@
 import type { StoreApi } from '../App'
 import { codeText, STATUS_REIHE, historienJahre, strassenAnzeige, TAG_LABEL, telefonVoll, telLink, whatsappLink } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Teilnahme, type Zeitangabe } from '../types'
+import { geplanteZeiten } from '../plan'
 import { Feld, Haken } from './Feld'
+import MitteilungEingabe from './MitteilungEingabe'
+import { FamilienProtokoll } from './Protokoll'
 
 export default function HaushaltKarte({
   api,
@@ -48,6 +51,7 @@ export default function HaushaltKarte({
 
   const tel = telefonVoll(h.telefon, vorwahl)
   const jahre = historienJahre(h)
+  const geplant = geplanteZeiten(api.store.plan, aktion).get(h.id)?.[0]
 
   return (
     <div className="karte">
@@ -113,6 +117,16 @@ export default function HaushaltKarte({
         <p className="hinweis">Ohne Uhrzeit gilt der ganze Tag. Tippen wechselt: egal → nicht → Wunsch.</p>
         {h.vorjahrHinweis && <p className="hinweis">Letztes Mal: „{h.vorjahrHinweis}“</p>}
         <Feld label={`Notiz ${aktion.jahr}`} wert={t.notiz} breit onSpeichern={(v) => setT({ notiz: v })} />
+      </fieldset>
+
+      <fieldset>
+        <legend>Besuchszeit {geplant ? `– geplant ${TAG_LABEL(geplant.tag)} ${String(Math.floor(geplant.min / 60)).padStart(2, '0')}:${String(geplant.min % 60).padStart(2, '0')}` : '– noch nicht eingeplant'}</legend>
+        <MitteilungEingabe api={api} h={h} geplant={geplant ? { tag: geplant.tag, min: geplant.min } : undefined} />
+      </fieldset>
+
+      <fieldset>
+        <legend>Kommunikationsprotokoll</legend>
+        <FamilienProtokoll api={api} haushaltId={h.id} />
       </fieldset>
 
       <fieldset>

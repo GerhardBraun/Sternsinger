@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react'
+import type { StoreApi } from '../App'
+import { leereTeilnahme, TAG_LABEL, telefonVoll, whatsappLink } from '../logic'
+import { fenster, mitteilungText, nachrichtText, slotsVorNach, zeitstempel } from '../mitteilung'
+import { uhrzeit } from '../plan'
+import type { Haushalt, Mitteilung } from '../types'
+
+/**
+ * Eingabe der mitgeteilten Besuchszeit: [3] [2] [1] [Uhrzeit] [1] [2] [3]
+ * links = Viertelstunden davor, rechts = Viertelstunden danach.
+ */
+export default function MitteilungEingabe({
+  api,
+  h,
+  geplant,
+}: {
+  api: StoreApi
+  h: Haushalt
+  /** geplante Zeit (Tag + Minuten), falls eingeplant */
+  geplant?: { tag: number; min: number }
+}) {
+  const { aktion } = api.store
+  const t = api.store.teilnahmen.find((x) => x.haushaltId === h.id) ?? leereTeilnahme(h.id)
+  const mt = t.mitgeteilt
+  const aktiveTage = aktion.tage.filter((d) => d.aktiv)
+
+  const startTag = geplant?.tag ?? mt?.tag ?? aktiveTage[0]?.tag ?? 1
+  const startZeit = geplant ? uhrzeit(geplant.min) : (mt?.zeit ?? '')
+  const [tag, setTag] = useState(startTag)
+  const [zeit, setZeit] = useState(startZeit)
+  const [vor, setVor] = useState(mt ? slotsVorNach(mt).vor : 2)
+  const [nach, setNach] = useState(mt ? slotsVorNach(mt).nach : 2)
+  // geplante Zeit folgt der Planung, solange nichts von Hand geändert wurde
+  useEffect(() => {
+    setTag(startTag)
+    setZeit(startZeit)
+  }, [startTag, startZeit])
+
+  const entwurf: Mitteilung | null = zeit ? { tag, zeit, vor, nach, erfasst: 0 } : null
+  const [von, bis] = entwurf ? fenster(entwurf) : [0, 0]
+  const tel = telefonVoll(h.telefon, aktion.vorwahl)
+
+  const mitteilen = () => {
+    if (!entwurf) return
+    api.setTeilnahme({ ...t, mitgeteilt: { ...entwurf, erfasst: Date.now() }, geaendert: Date.now() })
+  }
+
+  const knopf = (seite: 'vor' | 'nach', n: number) => {
+    const aktiv = (seite === 'vor' ? vor : nach) === n
+    return (
+      <button
+        key={seite + n}
+        className={aktiv ? 'slot aktiv' : 'slot'}
+        onClick={() => (seite === 'vor' ? setVor(n) : setNach(n))}
+        title={`${n} Viertelstunde(n) ${seite === 'vor' ? 'davor' : 'danach'}`}
+      >
+        {n}
+      </button>
+    )
+  }
+
+  return (
+    <div className="mitteilung" onClick={(e) => e.stopPropagation()}>
+      <div className="m-zeile">
+        {!geplant && (
+          <select className="mini" value={tag} onChange={(e) => setTag(Number(e.target.value))}>
+            {aktiveTage.map((d) => (
+              <option key={d.tag} value={d.tag}>
+                {TAG_LABEL(d.tag)}
+              </option>
+            ))}
+          </select>
+        )}
+        {geplant && <span className="gedimmt">{TAG_LABEL(tag)}</span>}
+        {[3, 2, 1].map((n) => knopf('vor', n))}
+        <input type="time" step={600} value={zeit} onChange={(e) => setZeit(e.target.value)} />
+        {[1, 2, 3].map((n) => knopf('nach', n))}
+        {entwurf && (
+          <span className="gedimmt">
+            = {uhrzeit(von)}–{uhrzeit(bis)}
+          </span>
+        )}
+        <button className="mini aktion" disabled={!entwurf} onClick={mitteilen}>
+          ✉ mitgeteilt
+        </button>
+        {tel && h.whatsapp && entwurf && (
+          <a href={whatsappLink(h.telefon, aktion.vorwahl, nachrichtText(entwurf, aktion.jahr))} target="_blank" rel="noreferrer">
+            💬 Text
+          </a>
+        )}
+      </div>
+      <div className="m-zeile gedimmt">
+        {mt ? (
+          <>
+            zuletzt mitgeteilt ({zeitstempel(mt.erfasst || t.geaendert)}): <b className="hell">{mitteilungText(mt)}</b>
+            <button
+              className="mini"
+              title="Mitteilung zurücknehmen"
+              onClick={() => api.setTeilnahme({ ...t, mitgeteilt: undefined, geaendert: Date.now() })}
+            >
+              ×
+            </button>
+          </>
+        ) : (
+          'noch keine Zeit mitgeteilt'
+        )}
+      </div>
+    </div>
+  )
+}
