@@ -1,0 +1,400 @@
+import { Fragment, useMemo, useState } from 'react'
+import type { StoreApi } from '../App'
+import { abschnittKey, besuchsTage, tagNum, type Abschnitt } from '../bezirksplan'
+import {
+  adresse,
+  anzeigeName,
+  leereTeilnahme,
+  ortsNamen,
+
+  suchText,
+  TAG_LABEL,
+  telefonVoll,
+  telLink,
+  wochentag,
+  zeitenKurz,
+} from '../logic'
+import { konflikte, uhrzeit } from '../plan'
+import type { Haushalt, Teilnahme } from '../types'
+import MitteilungEingabe from './MitteilungEingabe'
+import { FamilienProtokoll } from './Protokoll'
+import ZeitFeld from './ZeitFeld'
+
+const dauer = (min: number) => (min % 60 === 0 ? `${min / 60} h` : min > 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
+
+/** Kontaktangaben kompakt: Telefon, Mobil (💬 = WhatsApp), E-Mail */
+export function Kontakt({ h, vorwahl }: { h: Haushalt; vorwahl: string }) {
+  const tel = telefonVoll(h.telefon, vorwahl)
+  return (
+    <span className="kontakt" onClick={(e) => e.stopPropagation()}>
+      {tel && <a href={telLink(h.telefon, vorwahl)}>{tel}</a>}
+      {h.mobil && (
+        <a href={telLink(h.mobil, vorwahl)} title={h.whatsapp ? 'Mobil – WhatsApp möglich' : 'Mobil'}>
+          📱{telefonVoll(h.mobil, vorwahl)}
+          {h.whatsapp && '💬'}
+        </a>
+      )}
+      {!h.mobil && h.whatsapp && tel && <span title="WhatsApp möglich">💬</span>}
+      {h.email && (
+        <a href={`mailto:${h.email}`} title={h.email}>
+          ✉
+        </a>
+      )}
+    </span>
+  )
+}
+
+export default function Bezirksplanung({ api }: { api: StoreApi }) {
+  const { aktion, haushalte, teilnahmen, strassen, bezirksplan: bp } = api.store
+  const erg = api.ergebnis
+  const [tagFilter, setTagFilter] = useState<number | 'alle'>('alle')
+  const [suche, setSuche] = useState('')
+  const [offen, setOffen] = useState<string | null>(null)
+  const [weitereOffen, setWeitereOffen] = useState<Set<string>>(new Set())
+  const [zu, setZu] = useState<Set<string>>(new Set())
+
+  const hMap = useMemo(() => new Map(haushalte.map((h) => [h.id, h])), [haushalte])
+  const tMap = useMemo(() => new Map(teilnahmen.map((t) => [t.haushaltId, t])), [teilnahmen])
+  const orte = useMemo(() => ortsNamen(strassen), [strassen])
+  const ortsKuerzel = useMemo(() => new Set(orte.keys()), [orte])
+  const bezirkOrt = useMemo(() => {
+    const m = new Map<number, string>()
+    for (const s of strassen) if (s.bezirk !== null && !m.has(s.bezirk)) m.set(s.bezirk, s.ortName)
+    return m
+  }, [strassen])
+
+
+  const aktiveTage = aktion.tage.filter((d) => d.aktiv).map((d) => d.tag)
+  const teilnahme = (id: string): Teilnahme => tMap.get(id) ?? leereTeilnahme(id)
+  const setT = (t: Teilnahme, teil: Partial<Teilnahme>) => api.setTeilnahme({ ...t, ...teil, geaendert: Date.now() })
+
+  const q = suchText(suche)
+  const passt = (h: Haushalt | undefined) =>
+    !!h && (!q || suchText(`${h.name} ${h.vorname} ${adresse(h, ortsKuerzel)} ${h.telefon} ${h.mobil ?? ''}`).includes(q))
+
+  // ---------------------------------------------------------------- Aktionen
+  const herausnehmen = (hid: string, a: Abschnitt) => {
+    const t = teilnahme(hid)
+    const tn = tagNum(a.tag, a.num)
+    const gesperrt = [...new Set([...(t.gesperrt ?? []), tn])]
+    const istFestHier = t.fest && t.fest.tag === a.tag && t.fest.num === a.num
+    setT(t, { gesperrt, fest: istFestHier ? undefined : t.fest })
+  }
+  const einordnen = (hid: string, a: Abschnitt) => {
+    const t = teilnahme(hid)
+    setT(t, { fest: { tag: a.tag, num: a.num } })
+  }
+  const sperreAufheben = (hid: string, a: Abschnitt) => {
+    const t = teilnahme(hid)
+    setT(t, { gesperrt: (t.gesperrt ?? []).filter((x) => x !== tagNum(a.tag, a.num)) })
+  }
+  const verschieben = (a: Abschnitt, i: number, r: -1 | 1) => {
+    const ids = a.besuche.map((b) => b.haushaltId)
+    const j = i + r
+    if (j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    api.setBezirksPlan({ ...bp, reihenfolge: { ...bp.reihenfolge, [a.key]: ids } })
+  }
+  const ankerSetzen = (hid: string, a: Abschnitt, r: { tag?: number; zeit: string } | null) => {
+    const t = teilnahme(hid)
+    if (!r) return setT(t, { anker: undefined })
+    // dreistelliges Kürzel mit anderem Tag: Familie auf diesen Tag fest einordnen
+    if (r.tag && r.tag !== a.tag) return setT(t, { anker: r.zeit, fest: { tag: r.tag, num: 0 } })
+    setT(t, { anker: r.zeit })
+  }
+  const tageUmschalten = (bez: number, tag: number) => {
+    const aktuell = besuchsTage(bp, aktion, bez)
+    const neu = aktuell.includes(tag) ? aktuell.filter((x) => x !== tag) : [...aktuell, tag].sort()
+    const alle = neu.length === aktiveTage.length
+    const bezirke = { ...bp.bezirke, [bez]: { ...bp.bezirke[bez], visitDays: alle ? undefined : neu } }
+    api.setBezirksPlan({ ...bp, bezirke })
+  }
+  const umschalten = (set: Set<string>, setSet: (s: Set<string>) => void, key: string) => {
+    const n = new Set(set)
+    if (n.has(key)) n.delete(key)
+    else n.add(key)
+    setSet(n)
+  }
+
+  // ---------------------------------------------------------------- Darstellung
+  const markierung = (min: number | undefined) =>
+    min === undefined || min === 0 ? null : (
+      <div className={min > 0 ? 'bp-mark luecke' : 'bp-mark ueberlappung'}>
+        {min > 0 ? `↕ Lücke ${dauer(min)}` : `⚠ Überlappung ${dauer(-min)}`}
+      </div>
+    )
+
+  const besuchZeile = (a: Abschnitt, i: number) => {
+    const b = a.besuche[i]
+    const h = hMap.get(b.haushaltId)
+    if (!h || !passt(h)) return null
+    const t = teilnahme(h.id)
+    const k = konflikte(h, t, a.tag, b.min, 1)
+    const istOffen = offen === h.id
+    const fest = t.fest && t.fest.tag === a.tag && t.fest.num === a.num
+    return (
+      <Fragment key={h.id}>
+        {markierung(b.abweichung)}
+        <div
+          className={`bp-zeile st-${t.status} ${k.length ? 'konflikt' : ''} ${istOffen ? 'offen' : ''}`}
+          onClick={() => setOffen(istOffen ? null : h.id)}
+        >
+          <span className={b.anker ? 'bp-zeit anker' : 'bp-zeit'} title={b.anker ? 'Ankerzeit' : 'errechnet'}>
+            {uhrzeit(b.min)}
+          </span>
+          <span className="punkt" />
+          <span className="bp-name">{anzeigeName(h)}</span>
+          <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+          <Kontakt h={h} vorwahl={aktion.vorwahl} />
+          <ZeitFeld
+            wert={t.anker ?? ''}
+            platzhalter="Anker"
+            klasse="anker-feld"
+            onSpeichern={(r) => ankerSetzen(h.id, a, r)}
+          />
+          <span className="bp-waz" title="Wunsch- und Ausschlusszeiten">
+            {zeitenKurz(t)}
+            {(t.puffer ?? 0) !== 0 && <span className="gedimmt"> {t.puffer! > 0 ? '+' : ''}{t.puffer! * 10}′</span>}
+          </span>
+          <span className="bp-knoepfe" onClick={(e) => e.stopPropagation()}>
+            {k.length > 0 && (
+              <span className="warn" title={k.join('\n')}>
+                ⚠
+              </span>
+            )}
+            {fest && (
+              <button className="mini" title="fest eingeordnet – Festlegung lösen" onClick={() => setT(t, { fest: undefined })}>
+                📌
+              </button>
+            )}
+            <button className="mini" title="nach oben" onClick={() => verschieben(a, i, -1)}>
+              ↑
+            </button>
+            <button className="mini" title="nach unten" onClick={() => verschieben(a, i, 1)}>
+              ↓
+            </button>
+            <button className="mini gefahr" title="hier herausnehmen (für diesen Abschnitt sperren)" onClick={() => herausnehmen(h.id, a)}>
+              ⊖
+            </button>
+          </span>
+        </div>
+        {istOffen && (
+          <div className="bp-detail" onClick={(e) => e.stopPropagation()}>
+            {k.length > 0 && <div className="p-konflikte">⚠ {k.join(' · ')}</div>}
+            <div className="p-reihe">
+              Puffer nach diesem Besuch:
+              <button className="mini" onClick={() => setT(t, { puffer: (t.puffer ?? 0) - 1 })}>
+                −
+              </button>
+              <b>{(t.puffer ?? 0) * 10} min</b>
+              <button className="mini" onClick={() => setT(t, { puffer: (t.puffer ?? 0) + 1 })}>
+                +
+              </button>
+              {(t.gesperrt?.length ?? 0) > 0 && (
+                <span className="gedimmt">
+                  gesperrt für {t.gesperrt!.join(', ')}{' '}
+                  <button className="mini" onClick={() => setT(t, { gesperrt: [] })}>
+                    Sperren aufheben
+                  </button>
+                </span>
+              )}
+            </div>
+            {h.vorjahrHinweis && <div className="p-reihe gedimmt">letztes Mal: „{h.vorjahrHinweis}“</div>}
+            {t.notiz && <div className="p-reihe">Notiz: {t.notiz}</div>}
+            {h.bemerkung && <div className="p-reihe">Bem.: {h.bemerkung}</div>}
+            <MitteilungEingabe api={api} h={h} geplant={{ tag: a.tag, min: b.min }} />
+            <details className="p-reihe-details">
+              <summary>Protokoll ({api.store.protokoll.filter((x) => x.haushaltId === h.id && !x.geloescht).length})</summary>
+              <FamilienProtokoll api={api} haushaltId={h.id} />
+            </details>
+          </div>
+        )}
+      </Fragment>
+    )
+  }
+
+  const weitere = (a: Abschnitt) => {
+    const hier = new Set(a.besuche.map((b) => b.haushaltId))
+    const andere = (erg.mitglieder.get(a.bez) ?? []).filter((id) => !hier.has(id) && passt(hMap.get(id)))
+    if (!andere.length) return null
+    const istOffen = weitereOffen.has(a.key)
+    return (
+      <div className="bp-weitere">
+        <button className="mini klapp-text" onClick={() => umschalten(weitereOffen, setWeitereOffen, a.key)}>
+          {istOffen ? '▾' : '▸'} weitere Mitglieder von Bezirk {a.bez} ({andere.length})
+        </button>
+        {istOffen &&
+          andere.map((id) => {
+            const h = hMap.get(id)!
+            const t = teilnahme(id)
+            const z = erg.zuordnung.get(id)
+            const gesperrtHier = (t.gesperrt ?? []).includes(tagNum(a.tag, a.num))
+            return (
+              <div key={id} className={`bp-zeile anders st-${t.status}`}>
+                <span className="bp-zeit gedimmt" title="geplant in einem anderen Abschnitt">
+                  {z ? uhrzeit(z.min) : '–'}
+                </span>
+                <span className="punkt" />
+                <span className="bp-name">{anzeigeName(h)}</span>
+                <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+                <Kontakt h={h} vorwahl={aktion.vorwahl} />
+                <span className="gedimmt">{z ? `→ ${abschnittKey(z.bez, z.tag, z.num)}` : 'nicht einplanbar'}</span>
+                <span className="bp-waz">
+                  {zeitenKurz(t)}
+                  {gesperrtHier && <span className="warn"> gesperrt</span>}
+                </span>
+                <span className="bp-knoepfe">
+                  {gesperrtHier && (
+                    <button className="mini" title="Sperre für diesen Abschnitt aufheben" onClick={() => sperreAufheben(id, a)}>
+                      ⊘
+                    </button>
+                  )}
+                  <button className="mini aktion" title="hier einordnen (fest diesem Abschnitt zuordnen)" onClick={() => einordnen(id, a)}>
+                    ⊕
+                  </button>
+                </span>
+              </div>
+            )
+          })}
+      </div>
+    )
+  }
+
+  const abschnittKopf = (a: Abschnitt) => {
+    const tage = besuchsTage(bp, aktion, a.bez)
+    const istZu = zu.has(a.key)
+    return (
+      <div className={`bp-kopf ${a.terminiert ? 'terminiert' : ''}`}>
+        <button className="mini klapp" onClick={() => umschalten(zu, setZu, a.key)}>
+          {istZu ? '▸' : '▾'}
+        </button>
+        <span className="bp-key">{a.key}</span>
+        <span className="bp-titel">
+          {bezirkOrt.get(a.bez) ?? '?'} · Bezirk {a.bez}
+        </span>
+        <span className="g-info" title={a.terminiert ? 'Zeitrahmen aus Ankerzeiten' : 'ohne Ankerzeit: nur Dauer, angehängt'}>
+          {uhrzeit(a.start)}–{uhrzeit(a.ende)} · {a.besuche.length} Besuche · {dauer(a.ende - a.start)}
+          {!a.terminiert && ' (angehängt)'}
+        </span>
+        <span className="vd" title="Besuchstage des Bezirks (visitDays)">
+          {aktiveTage.map((tag) => (
+            <button
+              key={tag}
+              className={tage.includes(tag) ? 'slot aktiv' : 'slot'}
+              title={`${TAG_LABEL(tag)} ${tage.includes(tag) ? 'wird besucht – klicken zum Ausschließen' : 'ausgeschlossen – klicken zum Zulassen'}`}
+              onClick={() => tageUmschalten(a.bez, tag)}
+            >
+              {tag}
+            </button>
+          ))}
+        </span>
+      </div>
+    )
+  }
+
+  const tageSichtbar = erg.tage.filter((t) => tagFilter === 'alle' || t.tag === tagFilter)
+  const gesamt = erg.tage.reduce((n, t) => n + t.abschnitte.reduce((m, a) => m + a.besuche.length, 0), 0)
+
+  return (
+    <div className="bezirksplanung">
+      <div className="p-werkzeug">
+        <div className="segment">
+          <button className={tagFilter === 'alle' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter('alle')}>
+            alle Tage
+          </button>
+          {erg.tage.map((t) => (
+            <button key={t.tag} className={tagFilter === t.tag ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter(t.tag)}>
+              {TAG_LABEL(t.tag)} ({t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)})
+            </button>
+          ))}
+        </div>
+        <input type="search" placeholder="Suche …" value={suche} onChange={(e) => setSuche(e.target.value)} />
+        <span className="gedimmt">
+          {gesamt} eingeplant · {erg.nichtEinplanbar.length} nicht einplanbar
+        </span>
+        <button className="mini" onClick={() => setZu(new Set(erg.tage.flatMap((t) => t.abschnitte.map((a) => a.key))))}>
+          alle zu
+        </button>
+        <button className="mini" onClick={() => setZu(new Set())}>
+          alle auf
+        </button>
+      </div>
+
+      {tageSichtbar.map((t) => {
+        const d = aktion.tage.find((x) => x.tag === t.tag)
+        const anzahl = t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)
+        const ende = t.abschnitte.length ? t.abschnitte[t.abschnitte.length - 1].ende : 0
+        return (
+          <section key={t.tag} className="bp-tag">
+            <header className="bp-tagkopf">
+              <b>
+                {wochentag(aktion.jahr, t.tag)} {TAG_LABEL(t.tag)}
+              </b>
+              {d && !d.aktiv && <span className="warn">(nicht aktiv)</span>}
+              <span>
+                Beginn{' '}
+                <ZeitFeld
+                  wert={d?.start ?? ''}
+                  onSpeichern={(r) =>
+                    r &&
+                    api.setAktion({
+                      ...aktion,
+                      tage: aktion.tage.map((x) => (x.tag === t.tag ? { ...x, start: r.zeit } : x)),
+                      geaendert: Date.now(),
+                    })
+                  }
+                />
+              </span>
+              <span className="g-info">
+                bis {uhrzeit(ende)} · {anzahl} Besuche · {t.abschnitte.length} Abschnitte
+              </span>
+            </header>
+            {t.abschnitte.map((a) => (
+              <div key={a.key} className="bp-abschnitt">
+                {markierung(a.uebergang)}
+                {abschnittKopf(a)}
+                {!zu.has(a.key) && (
+                  <>
+                    {a.besuche.map((_, i) => besuchZeile(a, i))}
+                    {weitere(a)}
+                  </>
+                )}
+              </div>
+            ))}
+          </section>
+        )
+      })}
+
+      {erg.nichtEinplanbar.length > 0 && (
+        <section className="bp-tag">
+          <header className="bp-tagkopf">
+            <b>Nicht einplanbar</b>
+            <span className="g-info">kein Bezirk oder kein erlaubter Tag (Wunsch-/Ausschlusszeiten, Besuchstage des Bezirks)</span>
+          </header>
+          {erg.nichtEinplanbar
+            .map((id) => hMap.get(id)!)
+            .filter(passt)
+            .map((h) => {
+              const t = teilnahme(h.id)
+              return (
+                <div key={h.id} className={`bp-zeile anders st-${t.status}`}>
+                  <span className="bp-zeit">–</span>
+                  <span className="punkt" />
+                  <span className="bp-name">{anzeigeName(h)}</span>
+                  <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+                  <Kontakt h={h} vorwahl={aktion.vorwahl} />
+                  <span className="gedimmt">Bezirk {erg.bezirkVon.get(h.id) ?? '–'}</span>
+                  <span className="bp-waz">{zeitenKurz(t)}</span>
+                  <span />
+                </div>
+              )
+            })}
+        </section>
+      )}
+      <p className="hinweis">
+        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = auf diesen Tag fest einordnen).
+        ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
+      </p>
+    </div>
+  )
+}

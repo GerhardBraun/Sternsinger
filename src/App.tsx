@@ -3,29 +3,37 @@ import Daten from './components/Daten'
 import Planung from './components/Planung'
 import ProtokollAnsicht from './components/Protokoll'
 import { autoProtokoll } from './protokoll'
+import { berechnePlan, type PlanErgebnis } from './bezirksplan'
+import { strassenIndex } from './logic'
+import Bezirksplanung from './components/Bezirksplanung'
+import Uebersicht from './components/Uebersicht'
 import Verzeichnis from './components/Verzeichnis'
 import {
   loadAktion,
+  leererBezirksPlan,
   leererPlan,
+  loadBezirksPlan,
   loadHaushalte,
   loadPlan,
   loadProtokoll,
   loadStrassen,
   loadTeilnahmen,
   saveAktion,
+  saveBezirksPlan,
   saveHaushalte,
   savePlan,
   saveProtokoll,
   saveStrassen,
   saveTeilnahmen,
 } from './storage'
-import type { Aktion, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme } from './types'
+import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme } from './types'
 
-type Tab = 'verzeichnis' | 'planung' | 'protokoll' | 'daten'
+type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'protokoll' | 'daten'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'verzeichnis', label: 'Verzeichnis' },
   { id: 'planung', label: 'Planung' },
+  { id: 'uebersicht', label: 'Übersicht' },
   { id: 'protokoll', label: 'Protokoll' },
   { id: 'daten', label: 'Daten' },
 ]
@@ -37,10 +45,14 @@ export interface Store {
   teilnahmen: Teilnahme[]
   plan: Plan
   protokoll: ProtokollEintrag[]
+  bezirksplan: BezirksPlan
 }
 
 export interface StoreApi {
   store: Store
+  /** berechnete Planung (Abschnitte, Zeiten) */
+  ergebnis: PlanErgebnis
+  setBezirksPlan: (p: BezirksPlan) => void
   setHaushalt: (h: Haushalt) => void
   setTeilnahme: (t: Teilnahme) => void
   setAktion: (a: Aktion) => void
@@ -58,14 +70,15 @@ export default function App() {
   useEffect(() => {
     ;(async () => {
       const aktion = await loadAktion()
-      const [strassen, haushalte, teilnahmen, plan, protokoll] = await Promise.all([
+      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan] = await Promise.all([
         loadStrassen(),
         loadHaushalte(),
         loadTeilnahmen(aktion.jahr),
         loadPlan(aktion.jahr),
         loadProtokoll(aktion.jahr),
+        loadBezirksPlan(aktion.jahr),
       ])
-      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll }
+      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan }
       // Browser bitten, die Daten nicht bei Speicherknappheit zu löschen
       void navigator.storage?.persist?.()
       ref.current = s
@@ -118,7 +131,8 @@ export default function App() {
       const teilnahmen = jahrWechsel ? await loadTeilnahmen(a.jahr) : ref.current?.teilnahmen ?? []
       const plan = jahrWechsel ? await loadPlan(a.jahr) : ref.current?.plan ?? leererPlan(a.jahr)
       const protokoll = jahrWechsel ? await loadProtokoll(a.jahr) : ref.current?.protokoll ?? []
-      aendern((s) => ({ ...s, aktion: a, teilnahmen, plan, protokoll }))
+      const bezirksplan = jahrWechsel ? await loadBezirksPlan(a.jahr) : ref.current?.bezirksplan ?? leererBezirksPlan(a.jahr)
+      aendern((s) => ({ ...s, aktion: a, teilnahmen, plan, protokoll, bezirksplan }))
       void saveAktion(a)
     },
     [aendern],
@@ -128,6 +142,14 @@ export default function App() {
     (p: Plan) => {
       const neu = aendern((s) => ({ ...s, plan: { ...p, jahr: s.aktion.jahr } }))
       if (neu) void savePlan(neu.plan)
+    },
+    [aendern],
+  )
+
+  const setBezirksPlan = useCallback(
+    (p: BezirksPlan) => {
+      const neu = aendern((s) => ({ ...s, bezirksplan: { ...p, jahr: s.aktion.jahr, geaendert: Date.now() } }))
+      if (neu) void saveBezirksPlan(neu.bezirksplan)
     },
     [aendern],
   )
@@ -151,14 +173,32 @@ export default function App() {
       saveTeilnahmen(s.aktion.jahr, s.teilnahmen),
       savePlan(s.plan),
       saveProtokoll(s.aktion.jahr, s.protokoll),
+      saveBezirksPlan(s.bezirksplan),
     ])
     ref.current = s
     setStore(s)
   }, [])
 
+  const ergebnis = useMemo(
+    () =>
+      store
+        ? berechnePlan(
+            store.aktion,
+            store.bezirksplan,
+            store.haushalte,
+            new Map(store.teilnahmen.map((t) => [t.haushaltId, t])),
+            strassenIndex(store.strassen),
+          )
+        : null,
+    [store],
+  )
+
   const api = useMemo<StoreApi | null>(
-    () => (store ? { store, setHaushalt, setTeilnahme, setAktion, setPlan, setProtokoll, ersetzen } : null),
-    [store, setHaushalt, setTeilnahme, setAktion, setPlan, setProtokoll, ersetzen],
+    () =>
+      store && ergebnis
+        ? { store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, ersetzen }
+        : null,
+    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, ersetzen],
   )
 
   if (!api) return <div className="loading">Lade …</div>
@@ -177,7 +217,9 @@ export default function App() {
       </header>
       <main className="inhalt">
         {tab === 'verzeichnis' && <Verzeichnis api={api} />}
-        {tab === 'planung' && <Planung api={api} />}
+        {tab === 'planung' && <Bezirksplanung api={api} />}
+        {tab === 'uebersicht' && <Uebersicht api={api} onHandplanung={() => setTab('handplanung')} />}
+        {tab === 'handplanung' && <Planung api={api} />}
         {tab === 'protokoll' && <ProtokollAnsicht api={api} />}
         {tab === 'daten' && <Daten api={api} />}
       </main>

@@ -20,8 +20,14 @@ export interface Haushalt {
   plz: string
   /** Stadtteil-Kürzel */
   ort: string
+  /** Bezirk laut Straßenverzeichnis bzw. Excel (Stufe 3) */
   bezirk: number | null
+  /** feste Zuordnung zu einem Bezirk für alle Jahre (Stufe 2, „Bezirk(0)“) */
+  bezirkFest?: number | null
   telefon: string
+  /** Mobilnummer (für WhatsApp, falls vorhanden) */
+  mobil?: string
+  email?: string
   whatsapp: boolean
   /** dauerhaft gestrichen (Wegzug, Tod …) – gilt auch für künftige Jahre */
   gestrichen: boolean
@@ -68,6 +74,16 @@ export interface Teilnahme {
   notiz: string
   /** zuletzt mitgeteilte Besuchszeit, z. B. 1.1. 14:40 ± 2 Viertelstunden (Verlauf im Protokoll) */
   mitgeteilt?: Mitteilung
+  /** feste Zuordnung zu einem Bezirk nur für dieses Jahr (Stufe 1, „Bezirk(Jahr)“) */
+  bezirk?: number | null
+  /** „hier einordnen“: fester Abschnitt TAG.NUM */
+  fest?: { tag: number; num: number }
+  /** „hier herausnehmen“: gesperrte Abschnitte als „TAG.NUM“ */
+  gesperrt?: string[]
+  /** Ankerzeit „HH:MM“ (auch über 24:00 hinaus möglich) */
+  anker?: string
+  /** zusätzliche Slots nach diesem Besuch (negativ = schneller) */
+  puffer?: number
   /** protokollierte Besuchszeit (tatsächlich erfolgt) */
   besucht?: { tag: number; zeit: string; erfasst: number }
   geaendert: number
@@ -112,6 +128,18 @@ export interface Gruppe {
   zu?: boolean
 }
 
+/** Regelbasierte Planung nach Bezirken und Abschnitten (BEZ.TAG.NUM) */
+export interface BezirksPlan {
+  jahr: number
+  /** Metadaten je Bezirk (Schlüssel = Bezirksnummer) */
+  bezirke: Record<string, { visitDays?: number[] }>
+  /** Reihenfolge je Abschnitt (Schlüssel „BEZ.TAG.NUM“) – Familien, die fehlen, folgen in Standardreihenfolge */
+  reihenfolge: Record<string, string[]>
+  /** isNeighbour: Schlüssel „31-32“ → 0 (angrenzend), 1 (ein Slot Fahrt), false (nicht benachbart) */
+  nachbarn?: Record<string, 0 | 1 | false>
+  geaendert: number
+}
+
 export interface Plan {
   jahr: number
   /** Schlüssel = Tag („1“…„6“) */
@@ -146,4 +174,5 @@ export interface Datenstand {
   teilnahmen: Teilnahme[]
   plan?: Plan
   protokoll?: ProtokollEintrag[]
+  bezirksplan?: BezirksPlan
 }

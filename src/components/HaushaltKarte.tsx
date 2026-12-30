@@ -1,7 +1,7 @@
 import type { StoreApi } from '../App'
-import { codeText, STATUS_REIHE, historienJahre, strassenAnzeige, TAG_LABEL, telefonVoll, telLink, whatsappLink } from '../logic'
+import { codeText, STATUS_REIHE, historienJahre, strassenAnzeige, TAG_LABEL, telefonVoll, telLink, waNummer, whatsappLink } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Teilnahme, type Zeitangabe } from '../types'
-import { geplanteZeiten } from '../plan'
+import { uhrzeit } from '../plan'
 import { Feld, Haken } from './Feld'
 import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
@@ -51,7 +51,8 @@ export default function HaushaltKarte({
 
   const tel = telefonVoll(h.telefon, vorwahl)
   const jahre = historienJahre(h)
-  const geplant = geplanteZeiten(api.store.plan, aktion).get(h.id)?.[0]
+  const geplant = api.ergebnis.zuordnung.get(h.id)
+  const bezirkEff = api.ergebnis.bezirkVon.get(h.id)
 
   return (
     <div className="karte">
@@ -75,7 +76,7 @@ export default function HaushaltKarte({
           </a>
         )}
         {tel && h.whatsapp && (
-          <a className="knopf wa" href={whatsappLink(h.telefon, vorwahl)} target="_blank" rel="noreferrer">
+          <a className="knopf wa" href={whatsappLink(waNummer(h), vorwahl)} target="_blank" rel="noreferrer">
             WhatsApp
           </a>
         )}
@@ -120,7 +121,7 @@ export default function HaushaltKarte({
       </fieldset>
 
       <fieldset>
-        <legend>Besuchszeit {geplant ? `– geplant ${TAG_LABEL(geplant.tag)} ${String(Math.floor(geplant.min / 60)).padStart(2, '0')}:${String(geplant.min % 60).padStart(2, '0')}` : '– noch nicht eingeplant'}</legend>
+        <legend>Besuchszeit {geplant ? `– geplant ${TAG_LABEL(geplant.tag)} ${uhrzeit(geplant.min)} (Abschnitt ${geplant.bez}.${geplant.tag}.${geplant.num})` : '– noch nicht eingeplant'}</legend>
         <MitteilungEingabe api={api} h={h} geplant={geplant ? { tag: geplant.tag, min: geplant.min } : undefined} />
       </fieldset>
 
@@ -143,11 +144,19 @@ export default function HaushaltKarte({
           <Feld label="Nr." wert={h.hnr} onSpeichern={(v) => setH({ hnr: v })} />
           <Feld label="PLZ" wert={h.plz} onSpeichern={(v) => setH({ plz: v })} />
           <Feld
-            label="Bezirk"
-            wert={h.bezirk === null ? '' : String(h.bezirk)}
-            onSpeichern={(v) => setH({ bezirk: v === '' ? null : Number(v) || null })}
+            label={`Bezirk fest (alle Jahre)${h.bezirk !== null ? ` · Str.-Verz. ${h.bezirk}` : ''}`}
+            wert={h.bezirkFest === undefined || h.bezirkFest === null ? '' : String(h.bezirkFest)}
+            platzhalter={h.bezirk === null ? '' : String(h.bezirk)}
+            onSpeichern={(v) => setH({ bezirkFest: v === '' ? null : Number(v) || null })}
+          />
+          <Feld
+            label={`Bezirk nur ${aktion.jahr}${bezirkEff !== undefined ? ` · gilt: ${bezirkEff ?? '–'}` : ''}`}
+            wert={t.bezirk === undefined || t.bezirk === null ? '' : String(t.bezirk)}
+            onSpeichern={(v) => setT({ bezirk: v === '' ? null : Number(v) || null })}
           />
           <Feld label="Telefon" typ="tel" wert={h.telefon} onSpeichern={(v) => setH({ telefon: v })} />
+          <Feld label="Mobil" typ="tel" wert={h.mobil ?? ''} onSpeichern={(v) => setH({ mobil: v })} />
+          <Feld label="E-Mail" typ="email" wert={h.email ?? ''} onSpeichern={(v) => setH({ email: v })} />
         </div>
         <div className="haken-reihe">
           <Haken label="WhatsApp möglich" wert={h.whatsapp} onAendern={(v) => setH({ whatsapp: v })} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { StoreApi } from '../App'
-import { leereTeilnahme, TAG_LABEL, telefonVoll, whatsappLink } from '../logic'
+import { leereTeilnahme, TAG_LABEL, telefonVoll, waNummer, whatsappLink } from '../logic'
+import ZeitFeld from './ZeitFeld'
 import { fenster, mitteilungText, nachrichtText, slotsVorNach, zeitstempel } from '../mitteilung'
 import { uhrzeit } from '../plan'
 import type { Haushalt, Mitteilung } from '../types'
@@ -38,7 +39,7 @@ export default function MitteilungEingabe({
 
   const entwurf: Mitteilung | null = zeit ? { tag, zeit, vor, nach, erfasst: 0 } : null
   const [von, bis] = entwurf ? fenster(entwurf) : [0, 0]
-  const tel = telefonVoll(h.telefon, aktion.vorwahl)
+  const tel = telefonVoll(waNummer(h), aktion.vorwahl)
 
   const mitteilen = () => {
     if (!entwurf) return
@@ -73,7 +74,15 @@ export default function MitteilungEingabe({
         )}
         {geplant && <span className="gedimmt">{TAG_LABEL(tag)}</span>}
         {[3, 2, 1].map((n) => knopf('vor', n))}
-        <input type="time" step={600} value={zeit} onChange={(e) => setZeit(e.target.value)} />
+        <ZeitFeld
+          wert={zeit}
+          platzhalter="Zeit"
+          klasse="m-zeit"
+          onSpeichern={(r) => {
+            setZeit(r?.zeit ?? '')
+            if (r?.tag) setTag(r.tag)
+          }}
+        />
         {[1, 2, 3].map((n) => knopf('nach', n))}
         {entwurf && (
           <span className="gedimmt">
@@ -84,7 +93,7 @@ export default function MitteilungEingabe({
           ✉ mitgeteilt
         </button>
         {tel && h.whatsapp && entwurf && (
-          <a href={whatsappLink(h.telefon, aktion.vorwahl, nachrichtText(entwurf, aktion.jahr))} target="_blank" rel="noreferrer">
+          <a href={whatsappLink(waNummer(h), aktion.vorwahl, nachrichtText(entwurf, aktion.jahr))} target="_blank" rel="noreferrer">
             💬 Text
           </a>
         )}

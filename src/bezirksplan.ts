@@ -1,0 +1,231 @@
+import { haushaltVergleich } from './logic'
+import { minuten } from './plan'
+import type { Aktion, BezirksPlan, Haushalt, Strasse, Teilnahme } from './types'
+
+/*
+ * Regelbasierte Planung (Projektplan, „Skizze des Planungssystems“):
+ * - Bezirk je Familie: Bezirk(Jahr) → Bezirk(0) → Straßenverzeichnis
+ * - Abschnitt BEZ.TAG.NUM; Zuordnung TAG.NUM: fest („hier einordnen“) oder kleinster erlaubter Wert
+ * - Zeiten im Abschnitt von Ankerzeiten aus, Zeitrahmen, Sortierung der Abschnitte im Tag
+ */
+
+export const SLOT = 10
+
+export const abschnittKey = (bez: number, tag: number, num: number) => `${bez}.${tag}.${num}`
+export const tagNum = (tag: number, num: number) => `${tag}.${num}`
+
+/** Bezirk nach der dreistufigen Fallback-Hierarchie */
+export function effektiverBezirk(h: Haushalt, t: Teilnahme | undefined, strassen: Map<string, Strasse>): number | null {
+  if (t?.bezirk !== undefined && t.bezirk !== null) return t.bezirk
+  if (h.bezirkFest !== undefined && h.bezirkFest !== null) return h.bezirkFest
+  return strassen.get(h.strasse)?.bezirk ?? h.bezirk ?? null
+}
+
+/** Tage, an denen der Bezirk besucht wird (Standard: alle aktiven Tage) */
+export function besuchsTage(bp: BezirksPlan, aktion: Aktion, bez: number): number[] {
+  const aktiv = aktion.tage.filter((d) => d.aktiv).map((d) => d.tag)
+  const v = bp.bezirke[bez]?.visitDays
+  return v ? aktiv.filter((t) => v.includes(t)) : aktiv
+}
+
+/** Schließen die Wunsch- und Ausschlusszeiten diesen Tag aus? */
+export function tagAusgeschlossen(t: Teilnahme | undefined, tag: number): boolean {
+  const zeiten = t?.zeiten ?? []
+  if (zeiten.some((z) => z.art === 'nein' && z.tag === tag && !z.von && !z.bis)) return true
+  const wunschTage = zeiten.filter((z) => z.art === 'wunsch').map((z) => z.tag)
+  return wunschTage.length > 0 && !wunschTage.includes(tag)
+}
+
+/** Familie wird für die Planung berücksichtigt */
+export function planbar(h: Haushalt, t: Teilnahme | undefined): boolean {
+  return !h.geloescht && !h.gestrichen && t?.status !== 'abgesagt'
+}
+
+export interface Zuordnung {
+  bez: number
+  tag: number
+  num: number
+}
+
+/** Zuordnung zu TAG.NUM: fest oder kleinster erlaubter Wert; null = nicht einplanbar */
+export function zuordnen(t: Teilnahme | undefined, tage: number[], bez: number): Zuordnung | null {
+  if (t?.fest) return { bez, tag: t.fest.tag, num: t.fest.num }
+  const gesperrt = new Set(t?.gesperrt ?? [])
+  for (const tag of [...tage].sort((a, b) => a - b)) {
+    if (tagAusgeschlossen(t, tag)) continue
+    for (let num = 0; num < 50; num++) if (!gesperrt.has(tagNum(tag, num))) return { bez, tag, num }
+  }
+  return null
+}
+
+export interface PlanBesuch {
+  haushaltId: string
+  /** geplante Zeit (Minuten, auch > 24 h) */
+  min: number
+  /** Slots, die dieser Besuch belegt (1 + Puffer) */
+  slots: number
+  anker: boolean
+  /** Lücke (> 0) bzw. Überlappung (< 0) in Minuten vor dieser Ankerzeit */
+  abweichung?: number
+}
+
+export interface Abschnitt {
+  key: string
+  bez: number
+  tag: number
+  num: number
+  besuche: PlanBesuch[]
+  /** true = Zeitrahmen aus Ankerzeiten; false = nur Dauer, angehängt */
+  terminiert: boolean
+  start: number
+  ende: number
+  /** Abstand zum vorhergehenden Abschnitt des Tages (> 0 Lücke, < 0 Überlappung) */
+  uebergang?: number
+}
+
+export interface Tagesplan {
+  tag: number
+  abschnitte: Abschnitt[]
+}
+
+export interface PlanErgebnis {
+  tage: Tagesplan[]
+  zuordnung: Map<string, Zuordnung & { min: number }>
+  bezirkVon: Map<string, number | null>
+  /** Familien ohne erlaubten Tag bzw. ohne Bezirk */
+  nichtEinplanbar: string[]
+  /** alle planbaren Familien je Bezirk in Standardreihenfolge */
+  mitglieder: Map<number, string[]>
+}
+
+/** Reihenfolge eines Abschnitts: gespeicherte Folge, fehlende in Standardreihenfolge angehängt */
+export function ordnen(ids: string[], gespeichert: string[] | undefined): string[] {
+  if (!gespeichert) return ids
+  const da = new Set(ids)
+  const vorne = gespeichert.filter((id) => da.has(id))
+  const gesehen = new Set(vorne)
+  return [...vorne, ...ids.filter((id) => !gesehen.has(id))]
+}
+
+/** Zeiten innerhalb eines Abschnitts aus Ankerzeiten (relativ, wenn keine) */
+export function abschnittsZeiten(ids: string[], tMap: Map<string, Teilnahme>): { besuche: PlanBesuch[]; terminiert: boolean } {
+  const slots = ids.map((id) => Math.max(0, 1 + (tMap.get(id)?.puffer ?? 0)))
+  // eine negative Pufferzeit darf den Besuch selbst nicht auslöschen, wirkt aber auf den Abstand
+  const schritt = ids.map((id) => 1 + (tMap.get(id)?.puffer ?? 0))
+  const offset: number[] = []
+  let o = 0
+  for (let i = 0; i < ids.length; i++) {
+    offset.push(o)
+    o += schritt[i] * SLOT
+  }
+  const ankerMin = ids.map((id) => {
+    const a = tMap.get(id)?.anker
+    return a ? minuten(a) : null
+  })
+  const ankerIdx = ankerMin.map((a, i) => (a !== null ? i : -1)).filter((i) => i >= 0)
+  const besuche: PlanBesuch[] = ids.map((haushaltId, i) => ({ haushaltId, min: offset[i], slots: slots[i], anker: ankerMin[i] !== null }))
+  if (!ankerIdx.length) return { besuche, terminiert: false }
+  let vorher = -1
+  for (let i = 0; i < ids.length; i++) {
+    if (ankerMin[i] !== null) {
+      if (vorher >= 0) besuche[i].abweichung = ankerMin[i]! - (ankerMin[vorher]! + offset[i] - offset[vorher])
+      besuche[i].min = ankerMin[i]!
+      vorher = i
+    } else if (vorher >= 0) {
+      besuche[i].min = ankerMin[vorher]! + offset[i] - offset[vorher]
+    } else {
+      const n = ankerIdx[0]
+      besuche[i].min = ankerMin[n]! - (offset[n] - offset[i])
+    }
+  }
+  return { besuche, terminiert: true }
+}
+
+export function berechnePlan(
+  aktion: Aktion,
+  bp: BezirksPlan,
+  haushalte: Haushalt[],
+  tMap: Map<string, Teilnahme>,
+  strassen: Map<string, Strasse>,
+): PlanErgebnis {
+  const bezirkVon = new Map<string, number | null>()
+  const mitglieder = new Map<number, string[]>()
+  const nichtEinplanbar: string[] = []
+  const gruppen = new Map<string, string[]>() // Abschnitt-Key → Familien (Standardreihenfolge)
+  const zuordnung = new Map<string, Zuordnung & { min: number }>()
+
+  const sortiert = haushalte
+    .filter((h) => planbar(h, tMap.get(h.id)))
+    .map((h) => ({ h, bez: effektiverBezirk(h, tMap.get(h.id), strassen) }))
+    .sort((a, b) => (a.bez ?? 9999) - (b.bez ?? 9999) || haushaltVergleich(a.h, b.h))
+
+  for (const { h, bez } of sortiert) {
+    bezirkVon.set(h.id, bez)
+    if (bez === null) {
+      nichtEinplanbar.push(h.id)
+      continue
+    }
+    mitglieder.set(bez, [...(mitglieder.get(bez) ?? []), h.id])
+    const z = zuordnen(tMap.get(h.id), besuchsTage(bp, aktion, bez), bez)
+    if (!z) {
+      nichtEinplanbar.push(h.id)
+      continue
+    }
+    const key = abschnittKey(bez, z.tag, z.num)
+    gruppen.set(key, [...(gruppen.get(key) ?? []), h.id])
+    zuordnung.set(h.id, { ...z, min: 0 })
+  }
+
+  const tage: Tagesplan[] = []
+  const tagNummern = new Set<number>(aktion.tage.filter((d) => d.aktiv).map((d) => d.tag))
+  for (const k of gruppen.keys()) tagNummern.add(Number(k.split('.')[1]))
+  for (const tag of [...tagNummern].sort((a, b) => a - b)) {
+    const beginn = minuten(aktion.tage.find((d) => d.tag === tag)?.start ?? '10:00')
+    const abschnitte: Abschnitt[] = []
+    for (const [key, ids] of gruppen) {
+      const [bez, t, num] = key.split('.').map(Number)
+      if (t !== tag) continue
+      const geordnet = ordnen(ids, bp.reihenfolge[key])
+      const { besuche, terminiert } = abschnittsZeiten(geordnet, tMap)
+      const start = besuche.length ? besuche[0].min : 0
+      const letzter = besuche[besuche.length - 1]
+      const ende = letzter ? letzter.min + Math.max(1, letzter.slots) * SLOT : start
+      abschnitte.push({ key, bez, tag, num, besuche, terminiert, start, ende })
+    }
+    const fest = abschnitte.filter((a) => a.terminiert).sort((a, b) => a.start - b.start || a.bez - b.bez || a.num - b.num)
+    const lose = abschnitte.filter((a) => !a.terminiert).sort((a, b) => a.bez - b.bez || a.num - b.num)
+    let cursor = fest.length ? Math.max(...fest.map((a) => a.ende)) : beginn
+    for (const a of lose) {
+      const dauer = a.ende - a.start
+      for (const b of a.besuche) b.min += cursor
+      a.start = cursor
+      a.ende = cursor + dauer
+      cursor = a.ende
+    }
+    const folge = [...fest, ...lose]
+    for (let i = 1; i < folge.length; i++) folge[i].uebergang = folge[i].start - folge[i - 1].ende
+    for (const a of folge) for (const b of a.besuche) zuordnung.set(b.haushaltId, { bez: a.bez, tag: a.tag, num: a.num, min: b.min })
+    tage.push({ tag, abschnitte: folge })
+  }
+  return { tage, zuordnung, bezirkVon, nichtEinplanbar, mitglieder }
+}
+
+// ---------------------------------------------------------------- Kürzel
+
+/**
+ * Zeiteingabe als Kürzel wie in Excel: „42“ = 14:20 (Tag bleibt), „96“ = 20:00, „99“ = 20:30,
+ * „352“ = 3.1. 15:20; außerdem „14:20“, „1420“, „14.20“.
+ */
+export function kuerzelLesen(eingabe: string): { tag?: number; min: number } | null {
+  const s = eingabe.trim().replace('.', ':')
+  let m: RegExpExecArray | null
+  if ((m = /^(\d{1,2}):(\d{2})$/.exec(s))) return { min: Number(m[1]) * 60 + Number(m[2]) }
+  if (/^\d{2}$/.test(s)) return { min: (10 + Number(s[0])) * 60 + Number(s[1]) * 10 }
+  if (/^\d{3}$/.test(s)) {
+    const tag = Number(s[0])
+    if (tag < 1 || tag > 6) return null
+    return { tag, min: (10 + Number(s[1])) * 60 + Number(s[2]) * 10 }
+  }
+  if (/^\d{4}$/.test(s)) return { min: Number(s.slice(0, 2)) * 60 + Number(s.slice(2)) }
+  return null
+}

@@ -1,4 +1,4 @@
-import type { Datenstand, Haushalt, Plan, ProtokollEintrag, Teilnahme } from './types'
+import type { BezirksPlan, Datenstand, Haushalt, Plan, ProtokollEintrag, Teilnahme } from './types'
 
 /**
  * Verschlüsselte Übertragungsdatei: PBKDF2 (SHA-256) → AES-GCM 256.
@@ -72,9 +72,10 @@ export async function entschluesseln(inhalt: string, passwort: string): Promise<
 }
 
 export interface Abgleich {
-  stand: Omit<Datenstand, 'format' | 'version' | 'exportiert' | 'plan' | 'protokoll'> & {
+  stand: Omit<Datenstand, 'format' | 'version' | 'exportiert' | 'plan' | 'protokoll' | 'bezirksplan'> & {
     plan: Plan
     protokoll: ProtokollEintrag[]
+    bezirksplan: BezirksPlan
   }
   neu: number
   geaendert: number
@@ -122,6 +123,10 @@ export function abgleichen(lokal: Abgleich['stand'], fremd: Datenstand): Abgleic
         fremd.aktion.jahr === lokal.aktion.jahr
           ? mischen<ProtokollEintrag>(lokal.protokoll, fremd.protokoll ?? [], (x) => x.id).liste
           : lokal.protokoll,
+      bezirksplan:
+        fremd.bezirksplan && fremd.bezirksplan.jahr === lokal.aktion.jahr && fremd.bezirksplan.geaendert > lokal.bezirksplan.geaendert
+          ? fremd.bezirksplan
+          : lokal.bezirksplan,
     },
     neu: h.neu + t.neu,
     geaendert: h.geaendert + t.geaendert,

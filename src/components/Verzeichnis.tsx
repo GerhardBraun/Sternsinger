@@ -5,34 +5,32 @@ import {
   anzeigeName,
   haushaltVergleich,
   leereTeilnahme,
+  zeitenKurz,
   STATUS_REIHE,
   letzterBesuch,
   neueId,
   ortsNamen,
   strassenAnzeige,
   suchText,
-  TAG_LABEL,
 } from '../logic'
-import { STATUS_LABEL, type Haushalt, type Status, type Teilnahme } from '../types'
-import { geplanteZeiten, geplantText, type Verplanung } from '../plan'
+import { STATUS_LABEL, type Haushalt, type Status } from '../types'
+import { geplantText, type Verplanung } from '../plan'
 import { mitteilungText, slotText } from '../mitteilung'
 import HaushaltKarte from './HaushaltKarte'
 
 type StatusFilter = 'alle' | Status
 type SortSpalte = 'name' | 'vorname' | 'strasse' | 'bezirk' | 'telefon' | 'whatsapp' | 'status' | 'geplant' | 'mitgeteilt'
 
-function zeitenKurz(t: Teilnahme): string {
-  return t.zeiten
-    .map((z) => {
-      const zeit = z.von || z.bis ? ` ${z.von ?? ''}–${z.bis ?? ''}` : ''
-      return `${z.art === 'nein' ? '✕' : '★'}${TAG_LABEL(z.tag)}${zeit}`
-    })
-    .join(' ')
-}
 
 export default function Verzeichnis({ api }: { api: StoreApi }) {
-  const { haushalte, teilnahmen, strassen, plan, aktion } = api.store
-  const verplant = useMemo(() => geplanteZeiten(plan, aktion), [plan, aktion])
+  const { haushalte, teilnahmen, strassen } = api.store
+  const verplant = useMemo(
+    () =>
+      new Map<string, Verplanung[]>(
+        [...api.ergebnis.zuordnung].map(([id, z]) => [id, [{ tag: z.tag, min: z.min, eintragId: id }]]),
+      ),
+    [api.ergebnis],
+  )
   const [suche, setSuche] = useState('')
   const [ort, setOrt] = useState('alle')
   const [status, setStatus] = useState<StatusFilter>('alle')
@@ -270,7 +268,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                       <td onClick={umschalten}>{h.vorname}</td>
                       <td onClick={umschalten}>{adresse(h, ortsKuerzel)}</td>
                       <td onClick={umschalten} className="gedimmt">
-                        {h.ort} {h.bezirk ?? '–'}
+                        {h.ort} {api.ergebnis.bezirkVon.get(h.id) ?? h.bezirk ?? '–'}
                       </td>
                       <td>{h.telefon}</td>
                       <td>
@@ -321,7 +319,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
           .filter((h) => h.id !== neuId)
           .map((h) => {
             const t = teilnahme(h.id)
-            const gruppe = `${orte.get(h.ort) ?? h.ort ?? '?'} · Bezirk ${h.bezirk ?? '–'}`
+            const gruppe = `${orte.get(h.ort) ?? h.ort ?? '?'} · Bezirk ${api.ergebnis.bezirkVon.get(h.id) ?? h.bezirk ?? '–'}`
             const kopf = gruppe !== letzteGruppe
             letzteGruppe = gruppe
             const istOffen = offen === h.id

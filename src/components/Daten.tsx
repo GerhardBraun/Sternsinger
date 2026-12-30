@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { StoreApi } from '../App'
 import { abgleichen as excelAbgleichen, excelLesen, type ImportErgebnis } from '../excelImport'
 import { TAG_LABEL } from '../logic'
-import { allesLoeschen, leererPlan, standardAktion } from '../storage'
+import { allesLoeschen, leererBezirksPlan, leererPlan, standardAktion } from '../storage'
 import { abgleichen, dateiAusgeben, dateiname, entschluesseln, verschluesseln, type Abgleich } from '../uebertragung'
 import type { Aktion, Datenstand } from '../types'
 
@@ -10,7 +10,7 @@ const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 const GERAET_KEY = 'sternsinger.geraet'
 
 export default function Daten({ api }: { api: StoreApi }) {
-  const { aktion, haushalte, strassen, teilnahmen, plan, protokoll } = api.store
+  const { aktion, haushalte, strassen, teilnahmen, plan, protokoll, bezirksplan } = api.store
   const [gesichert, setGesichert] = useState(() => Number(localStorage.getItem('sternsinger.gesichert') ?? 0))
   const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null)
 
@@ -68,6 +68,7 @@ export default function Daten({ api }: { api: StoreApi }) {
       teilnahmen,
       plan,
       protokoll,
+      bezirksplan,
     }
     try {
       const inhalt = await verschluesseln(stand, passwort)
@@ -257,7 +258,7 @@ export default function Daten({ api }: { api: StoreApi }) {
             if (!confirm('Alle Daten auf diesem Gerät löschen?')) return
             await allesLoeschen(aktion.jahr)
             const a = standardAktion()
-            await api.ersetzen({ aktion: a, strassen: [], haushalte: [], teilnahmen: [], plan: leererPlan(a.jahr), protokoll: [] })
+            await api.ersetzen({ aktion: a, strassen: [], haushalte: [], teilnahmen: [], plan: leererPlan(a.jahr), protokoll: [], bezirksplan: leererBezirksPlan(a.jahr) })
             setMeldung({ text: 'Alle Daten gelöscht.' })
           }}
         >

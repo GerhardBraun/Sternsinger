@@ -8,6 +8,16 @@ export function leereTeilnahme(haushaltId: string): Teilnahme {
 
 export const TAG_LABEL = (tag: number) => `${tag}.1.`
 
+/** Wunsch- und Ausschlusszeiten kurz: „✕1.1. ★2.1. 14:00–15:00“ */
+export function zeitenKurz(t: Teilnahme | undefined): string {
+  return (t?.zeiten ?? [])
+    .map((z) => `${z.art === 'nein' ? '✕' : '★'}${TAG_LABEL(z.tag)}${z.von || z.bis ? ` ${z.von ?? ''}–${z.bis ?? ''}` : ''}`)
+    .join(' ')
+}
+
+/** Nummer für WhatsApp: Mobil, sonst Telefon */
+export const waNummer = (h: Haushalt) => h.mobil || h.telefon
+
 const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 const WOCHENTAGE_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
 export const wochentag = (jahr: number, tag: number) => WOCHENTAGE[new Date(jahr, 0, tag).getDay()]
