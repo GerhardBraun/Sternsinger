@@ -313,7 +313,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 <span className="bp-name">{anzeigeName(h)}</span>
                 <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
                 <Kontakt h={h} vorwahl={aktion.vorwahl} />
-                <span className="gedimmt">{z ? `→ ${abschnittKey(z.bez, z.tag, z.num)}` : 'nicht einplanbar'}</span>
+                <span className="gedimmt bp-ueber2">{z ? `→ ${abschnittKey(z.bez, z.tag, z.num)}` : 'nicht einplanbar'}</span>
                 <span className="bp-waz">
                   {zeitenKurz(t)}
                   {gesperrtHier && <span className="warn"> gesperrt</span>}
@@ -498,7 +498,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                   <span className="bp-name">{anzeigeName(h)}</span>
                   <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
                   <Kontakt h={h} vorwahl={aktion.vorwahl} />
-                  <span className="gedimmt">Bezirk {erg.bezirkVon.get(h.id) ?? '–'}</span>
+                  <span className="gedimmt bp-ueber2">Bezirk {erg.bezirkVon.get(h.id) ?? '–'}</span>
                   <span className="bp-waz">{zeitenKurz(t)}</span>
                   <span />
                 </div>
