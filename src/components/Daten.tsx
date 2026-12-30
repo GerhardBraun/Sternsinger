@@ -209,7 +209,7 @@ export default function Daten({ api }: { api: StoreApi }) {
       <section>
         <h2>Import aus Excel (Sternsinger.xlsx)</h2>
         <p className="hinweis">
-          Gelesen werden die Blätter „Besuche“ und „Straßenverzeichnis (2)“. Die Datei bleibt auf diesem Gerät. Bereits
+          Gelesen werden die Blätter „Besuche“ und „Straßenverzeichnis“ (nicht „Straßenverzeichnis_alt“). Die Datei bleibt auf diesem Gerät. Bereits
           vorhandene Familien (gleicher Name, Straße, Hausnummer) behalten ihre Angaben aus der App.
         </p>
         <div className="felder">
@@ -231,7 +231,7 @@ export default function Daten({ api }: { api: StoreApi }) {
           <div className="vorschau">
             <p>
               {excel.haushalte.length} Haushalte ({excel.haushalte.filter((h) => h.gestrichen).length} gestrichen),{' '}
-              {excel.strassen.length} Straßen, Jahre {excel.jahre.join(', ')}.
+              {excel.strassen.length} Straßen (Blatt „{excel.strassenBlatt}“), Jahre {excel.jahre.join(', ')}.
             </p>
             {excel.hinweise.map((h) => (
               <p key={h} className="hinweis">

@@ -18,7 +18,8 @@ export const tagNum = (tag: number, num: number) => `${tag}.${num}`
 export function effektiverBezirk(h: Haushalt, t: Teilnahme | undefined, strassen: Map<string, Strasse>): number | null {
   if (t?.bezirk !== undefined && t.bezirk !== null) return t.bezirk
   if (h.bezirkFest !== undefined && h.bezirkFest !== null) return h.bezirkFest
-  return strassen.get(h.strasse)?.bezirk ?? h.bezirk ?? null
+  const b = strassen.get(h.strasse)?.bezirk ?? h.bezirk
+  return b ? b : null // 0 = ohne Bezirk
 }
 
 /** Tage, an denen der Bezirk besucht wird (Standard: alle aktiven Tage) */

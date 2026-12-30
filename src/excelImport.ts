@@ -30,6 +30,8 @@ function blattZeilen(wb: XLSXTyp.WorkBook, name: string): Zeile[] | null {
 
 export interface ImportErgebnis {
   strassen: Strasse[]
+  /** Name des gelesenen Straßenverzeichnis-Blatts */
+  strassenBlatt: string
   haushalte: Haushalt[]
   /** Jahre der Besuchshistorie, die gefunden wurden */
   jahre: string[]
@@ -45,8 +47,10 @@ export async function excelLesen(datei: File, aktJahr: number): Promise<ImportEr
 
   // ---- Straßenverzeichnis ----
   const svName =
+    wb.SheetNames.find((n) => n === 'Straßenverzeichnis') ??
     wb.SheetNames.find((n) => n === 'Straßenverzeichnis (2)') ??
     wb.SheetNames.find((n) => {
+      if (/_alt$/i.test(n)) return false
       const kopf = (blattZeilen(wb, n)?.[0] ?? []).map(text)
       return kopf.includes('Bezirk') && kopf.includes('Abk')
     })
@@ -126,7 +130,8 @@ export async function excelLesen(datei: File, aktJahr: number): Promise<ImportEr
       hnr: text(z[iHnr]),
       plz: text(z[iPlz]),
       ort: sv?.ort ?? text(z[iOrt]),
-      bezirk: sv?.bezirk ?? zahl(z[iBez]),
+      // Bezirk 0 = Straße nicht im Verzeichnis (Excel-Formel ohne Treffer) → ohne Bezirk
+      bezirk: sv?.bezirk ?? (zahl(z[iBez]) || null),
       telefon: tel === '0' ? '' : tel,
       whatsapp: false,
       gestrichen: historie[String(aktJahr)] === 999,
@@ -142,7 +147,7 @@ export async function excelLesen(datei: File, aktJahr: number): Promise<ImportEr
   const ohneBezirk = haushalte.filter((h) => h.bezirk === null).length
   if (ohneBezirk) hinweise.push(`${ohneBezirk} Haushalte ohne Bezirk (Straße nicht im Verzeichnis).`)
 
-  return { strassen, haushalte, jahre: jahrSpalten.map((j) => j.jahr), uebersprungen, hinweise }
+  return { strassen, strassenBlatt: svName ?? '', haushalte, jahre: jahrSpalten.map((j) => j.jahr), uebersprungen, hinweise }
 }
 
 const schluessel = (h: Haushalt) =>
@@ -172,8 +177,10 @@ export function abgleichen(bestand: Haushalt[], neu: Haushalt[]): { haushalte: H
       vorjahrHinweis: n.vorjahrHinweis || alt.vorjahrHinweis,
       telefon: alt.telefon || n.telefon,
       bemerkung: alt.bemerkung || n.bemerkung,
-      bezirk: alt.bezirk ?? n.bezirk,
-      ort: alt.ort || n.ort,
+      // Bezirk und Stadtteil laut Straßenverzeichnis immer aktualisieren;
+      // abweichende Zuordnungen von Hand stehen in „Bezirk fest“ bzw. „Bezirk nur <Jahr>“
+      bezirk: n.bezirk,
+      ort: n.ort || alt.ort,
       gestrichen: alt.gestrichen || n.gestrichen,
       geaendert: Date.now(),
     }
