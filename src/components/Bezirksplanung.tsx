@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { StoreApi } from '../App'
-import { abschnittKey, besuchsTage, tagNum, type Abschnitt } from '../bezirksplan'
+import { abschnittKey, besuchsTage, tagAusgeschlossen, tagNum, type Abschnitt } from '../bezirksplan'
 import {
   adresse,
   anzeigeName,
@@ -98,8 +98,23 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const ankerSetzen = (hid: string, a: Abschnitt, r: { tag?: number; zeit: string } | null) => {
     const t = teilnahme(hid)
     if (!r) return setT(t, { anker: undefined })
-    // dreistelliges Kürzel mit anderem Tag: Familie auf diesen Tag fest einordnen
-    if (r.tag && r.tag !== a.tag) return setT(t, { anker: r.zeit, fest: { tag: r.tag, num: 0 } })
+    if (r.tag && r.tag !== a.tag) {
+      // dreistelliges Kürzel mit anderem Tag: Besuch in den Abschnitt BEZ.<Tag>.0 (bestehend oder neu).
+      // Hat der bisherige Abschnitt sonst keine Ankerzeit, ziehen alle seine Besuche mit um
+      // (außer denen, die den neuen Tag durch Wunsch-/Ausschlusszeiten ausschließen).
+      const neuerTag = r.tag
+      const andere = a.besuche.filter((b) => b.haushaltId !== hid)
+      const andereAnker = andere.some((b) => b.anker)
+      setT(t, { anker: r.zeit, fest: { tag: neuerTag, num: 0 } })
+      if (!andereAnker) {
+        for (const b of andere) {
+          const tb = teilnahme(b.haushaltId)
+          if (tagAusgeschlossen(tb, neuerTag)) continue
+          setT(tb, { fest: { tag: neuerTag, num: 0 } })
+        }
+      }
+      return
+    }
     setT(t, { anker: r.zeit })
   }
   const tageUmschalten = (bez: number, tag: number) => {
@@ -392,7 +407,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         </section>
       )}
       <p className="hinweis">
-        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = auf diesen Tag fest einordnen).
+        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; ohne weitere Ankerzeit zieht der ganze Abschnitt mit).
         ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>

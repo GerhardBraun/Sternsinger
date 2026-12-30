@@ -48,15 +48,28 @@ export interface Zuordnung {
   num: number
 }
 
-/** Zuordnung zu TAG.NUM: fest oder kleinster erlaubter Wert; null = nicht einplanbar */
+/**
+ * Bis auf Weiteres gibt es nur Abschnitte BEZ.TAG.0 (Benutzerentscheidung 30.12.).
+ * Gesperrt ist ein Tag, wenn „TAG.0“ in der Sperrliste steht.
+ */
+export function gesperrteTage(t: Teilnahme | undefined): Set<number> {
+  return new Set((t?.gesperrt ?? []).filter((s) => s.endsWith('.0')).map((s) => Number(s.split('.')[0])))
+}
+
+/** erlaubte Tage: Besuchstage des Bezirks, nicht durch Wunsch-/Ausschlusszeiten ausgeschlossen, nicht gesperrt */
+export function erlaubteTage(t: Teilnahme | undefined, tage: number[]): number[] {
+  const gesperrt = gesperrteTage(t)
+  return [...tage].sort((a, b) => a - b).filter((tag) => !tagAusgeschlossen(t, tag) && !gesperrt.has(tag))
+}
+
+/**
+ * Zuordnung ohne Sperren: fest oder kleinster erlaubter Tag.
+ * Familien mit Sperren werden in berechnePlan in einem zweiten Durchgang zugeordnet.
+ */
 export function zuordnen(t: Teilnahme | undefined, tage: number[], bez: number): Zuordnung | null {
-  if (t?.fest) return { bez, tag: t.fest.tag, num: t.fest.num }
-  const gesperrt = new Set(t?.gesperrt ?? [])
-  for (const tag of [...tage].sort((a, b) => a - b)) {
-    if (tagAusgeschlossen(t, tag)) continue
-    for (let num = 0; num < 50; num++) if (!gesperrt.has(tagNum(tag, num))) return { bez, tag, num }
-  }
-  return null
+  if (t?.fest) return { bez, tag: t.fest.tag, num: 0 }
+  const tag = erlaubteTage(t, tage)[0]
+  return tag === undefined ? null : { bez, tag, num: 0 }
 }
 
 export interface PlanBesuch {
@@ -160,6 +173,15 @@ export function berechnePlan(
     .map((h) => ({ h, bez: effektiverBezirk(h, tMap.get(h.id), strassen) }))
     .sort((a, b) => (a.bez ?? 9999) - (b.bez ?? 9999) || haushaltVergleich(a.h, b.h))
 
+  const rang = new Map(sortiert.map((x, i) => [x.h.id, i]))
+  const setzen = (id: string, z: Zuordnung) => {
+    const key = abschnittKey(z.bez, z.tag, 0)
+    gruppen.set(key, [...(gruppen.get(key) ?? []), id])
+    zuordnung.set(id, { ...z, num: 0, min: 0 })
+  }
+  const zweiterDurchgang: { id: string; bez: number }[] = []
+
+  // 1. Durchgang: feste Zuordnungen und Familien ohne Sperre (kleinster erlaubter Tag)
   for (const { h, bez } of sortiert) {
     bezirkVon.set(h.id, bez)
     if (bez === null) {
@@ -167,15 +189,27 @@ export function berechnePlan(
       continue
     }
     mitglieder.set(bez, [...(mitglieder.get(bez) ?? []), h.id])
-    const z = zuordnen(tMap.get(h.id), besuchsTage(bp, aktion, bez), bez)
-    if (!z) {
-      nichtEinplanbar.push(h.id)
+    const t = tMap.get(h.id)
+    if (!t?.fest && gesperrteTage(t).size) {
+      zweiterDurchgang.push({ id: h.id, bez })
       continue
     }
-    const key = abschnittKey(bez, z.tag, z.num)
-    gruppen.set(key, [...(gruppen.get(key) ?? []), h.id])
-    zuordnung.set(h.id, { ...z, min: 0 })
+    const z = zuordnen(t, besuchsTage(bp, aktion, bez), bez)
+    if (z) setzen(h.id, z)
+    else nichtEinplanbar.push(h.id)
   }
+
+  // 2. Durchgang: herausgenommene Familien → bestehender Abschnitt des Bezirks mit der kleinsten
+  // erlaubten Tageszahl; gibt es keinen, neuer Abschnitt mit der kleinsten erlaubten Tageszahl
+  for (const { id, bez } of zweiterDurchgang) {
+    const erlaubt = erlaubteTage(tMap.get(id), besuchsTage(bp, aktion, bez))
+    const bestehend = erlaubt.find((tag) => gruppen.has(abschnittKey(bez, tag, 0)))
+    const tag = bestehend ?? erlaubt[0]
+    if (tag === undefined) nichtEinplanbar.push(id)
+    else setzen(id, { bez, tag, num: 0 })
+  }
+  // Standardreihenfolge innerhalb jedes Abschnitts wiederherstellen
+  for (const [key, ids] of gruppen) gruppen.set(key, [...ids].sort((a, b) => rang.get(a)! - rang.get(b)!))
 
   const tage: Tagesplan[] = []
   const tagNummern = new Set<number>(aktion.tage.filter((d) => d.aktiv).map((d) => d.tag))
