@@ -145,7 +145,7 @@ export interface PlanErgebnis {
 export function ordnen(ids: string[], gespeichert: string[] | undefined): string[] {
   if (!gespeichert) return ids
   const da = new Set(ids)
-  const vorne = gespeichert.filter((id) => da.has(id))
+  const vorne = [...new Set(gespeichert)].filter((id) => da.has(id))
   const gesehen = new Set(vorne)
   return [...vorne, ...ids.filter((id) => !gesehen.has(id))]
 }

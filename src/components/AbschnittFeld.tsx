@@ -9,6 +9,7 @@ export default function AbschnittFeld({
   optionen,
   vorschlag,
   bezirk,
+  titel = 'Abschnitt TAG.NUM – bestehende Abschnitte des Bezirks oder „neu …“',
   onSpeichern,
 }: {
   /** „TAG.NUM“ des jetzigen Abschnitts */
@@ -17,6 +18,7 @@ export default function AbschnittFeld({
   optionen: string[]
   vorschlag: string
   bezirk: number
+  titel?: string
   onSpeichern: (r: { tag: number; num: number }) => void
 }) {
   const liste = optionen.includes(wert) ? optionen : [...optionen, wert]
@@ -36,7 +38,7 @@ export default function AbschnittFeld({
     <select
       className="mini ab-feld"
       value={wert}
-      title="Abschnitt TAG.NUM – bestehende Abschnitte des Bezirks oder „neu …“"
+      title={titel}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => waehlen(e.target.value)}
     >

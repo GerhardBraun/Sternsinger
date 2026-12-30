@@ -1086,3 +1086,8 @@ button.klapp-text {
 .bp-abgesagt > summary {
   cursor: pointer;
 }
+.bp-kopf .ab-feld {
+  width: 3.3rem;
+  color: var(--gold);
+  padding: 0.05rem 0.1rem;
+}

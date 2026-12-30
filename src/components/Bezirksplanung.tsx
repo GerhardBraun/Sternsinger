@@ -177,6 +177,28 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     })
     setTimeout(() => document.getElementById(`abschnitt-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
+  /** ganzen Abschnitt verlegen (Kopf-Auswahl): alle Besuche fest in TAG.NUM, Reihenfolge und Platz bleiben */
+  const abschnittVerlegen = (a: Abschnitt, r: { tag: number; num: number }) => {
+    const ziel = abschnittKey(a.bez, r.tag, r.num)
+    if (ziel === a.key) return
+    const ids = a.besuche.map((b) => b.haushaltId)
+    const bleiben = r.tag === a.tag ? [] : ids.filter((id) => tagAusgeschlossen(teilnahme(id), r.tag))
+    const gehen = ids.filter((id) => !bleiben.includes(id))
+    const fest = r.num > 0 ? { tag: r.tag, num: r.num, teil: true } : { tag: r.tag, num: 0 }
+    for (const id of gehen) setT(teilnahme(id), { fest })
+    const besteht = erg.tage.some((d) => d.abschnitte.some((x) => x.key === ziel))
+    const reihenfolge = { ...bp.reihenfolge, [ziel]: [...new Set([...(besteht ? (bp.reihenfolge[ziel] ?? []).filter((id) => !gehen.includes(id)) : []), ...gehen])] }
+    const abschnittFolge = { ...(bp.abschnittFolge ?? {}) }
+    // neuer Abschnitt am selben Tag übernimmt den Platz in der Sortierleiste
+    if (!besteht && r.tag === a.tag && !bleiben.length && abschnittFolge[a.tag])
+      abschnittFolge[a.tag] = abschnittFolge[a.tag].map((k) => (k === a.key ? ziel : k))
+    api.setBezirksPlan({ ...bp, reihenfolge, abschnittFolge })
+    if (bleiben.length)
+      window.alert(
+        `${bleiben.length} Besuch(e) bleiben in ${a.key}, weil dort der ${TAG_LABEL(r.tag)} ausgeschlossen ist:\n` +
+          bleiben.map((id) => anzeigeName(hMap.get(id)!)).join('\n'),
+      )
+  }
   const naechsteNum = (bez: number, tag: number) =>
     Math.max(0, ...(erg.tage.find((d) => d.tag === tag)?.abschnitte ?? []).filter((x) => x.bez === bez).map((x) => x.num)) + 1
   const verlegen = (ganz: boolean) => {
@@ -381,6 +403,14 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           {istZu ? '▸' : '▾'}
         </button>
         <span className="bp-key">{a.key}</span>
+        <AbschnittFeld
+          wert={tagNum(a.tag, a.num)}
+          optionen={abschnitteVon(a.bez)}
+          vorschlag={tagNum(a.tag, naechsteNum(a.bez, a.tag))}
+          bezirk={a.bez}
+          titel="ganzen Abschnitt verlegen: in einen bestehenden Abschnitt des Bezirks oder „neu …“"
+          onSpeichern={(r) => abschnittVerlegen(a, r)}
+        />
         <span className="bp-titel">
           {bezirkOrt.get(a.bez) ?? '?'} · Bezirk {a.bez}
         </span>
