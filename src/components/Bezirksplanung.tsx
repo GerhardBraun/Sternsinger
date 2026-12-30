@@ -60,6 +60,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     tag: number
     zeit: string
     mitnehmbar: string[]
+    gleicherTag: boolean
   } | null>(null)
   const [feldStand, setFeldStand] = useState(0)
 
@@ -89,6 +90,8 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   // ---------------------------------------------------------------- Aktionen
   const herausnehmen = (hid: string, a: Abschnitt) => {
     const t = teilnahme(hid)
+    // aus einem Teilabschnitt zurück in den Hauptabschnitt des Tages
+    if (a.num > 0) return setT(t, { fest: undefined })
     const tn = tagNum(a.tag, a.num)
     const gesperrt = [...new Set([...(t.gesperrt ?? []), tn])]
     const istFestHier = t.fest && t.fest.tag === a.tag && t.fest.num === a.num
@@ -96,7 +99,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   }
   const einordnen = (hid: string, a: Abschnitt) => {
     const t = teilnahme(hid)
-    setT(t, { fest: { tag: a.tag, num: a.num } })
+    setT(t, { fest: a.num > 0 ? { tag: a.tag, num: a.num, teil: true } : { tag: a.tag, num: 0 } })
   }
   const sperreAufheben = (hid: string, a: Abschnitt) => {
     const t = teilnahme(hid)
@@ -121,15 +124,29 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       const andereAnker = andere.some((b) => b.anker)
       const mitnehmbar = andere.filter((b) => !tagAusgeschlossen(teilnahme(b.haushaltId), neuerTag)).map((b) => b.haushaltId)
       // Mitnahme des ganzen Abschnitts nur nach Rückfrage
-      if (!andereAnker && mitnehmbar.length) return setRueckfrage({ hid, a, tag: neuerTag, zeit: r.zeit, mitnehmbar })
+      if (!andereAnker && mitnehmbar.length)
+        return setRueckfrage({ hid, a, tag: neuerTag, zeit: r.zeit, mitnehmbar, gleicherTag: false })
       setT(t, { anker: r.zeit, fest: { tag: neuerTag, num: 0 } })
       return
     }
+    // selber Tag, sonst keine Ankerzeit im Abschnitt: ganzer Abschnitt nach dieser Ankerzeit
+    // oder nur dieser Besuch in einen neuen Teilabschnitt BEZ.TAG.n
+    const andere = a.besuche.filter((b) => b.haushaltId !== hid)
+    if (!t.anker && andere.length && !andere.some((b) => b.anker))
+      return setRueckfrage({ hid, a, tag: a.tag, zeit: r.zeit, mitnehmbar: andere.map((b) => b.haushaltId), gleicherTag: true })
     setT(t, { anker: r.zeit })
   }
+  const naechsteNum = (bez: number, tag: number) =>
+    Math.max(0, ...(erg.tage.find((d) => d.tag === tag)?.abschnitte ?? []).filter((x) => x.bez === bez).map((x) => x.num)) + 1
   const verlegen = (ganz: boolean) => {
     if (!rueckfrage) return
-    const { hid, tag, zeit, mitnehmbar } = rueckfrage
+    const { hid, a, tag, zeit, mitnehmbar, gleicherTag } = rueckfrage
+    setRueckfrage(null)
+    if (gleicherTag) {
+      if (ganz) setT(teilnahme(hid), { anker: zeit })
+      else setT(teilnahme(hid), { anker: zeit, fest: { tag, num: naechsteNum(a.bez, tag), teil: true } })
+      return
+    }
     setT(teilnahme(hid), { anker: zeit, fest: { tag, num: 0 } })
     if (ganz) for (const id of mitnehmbar) setT(teilnahme(id), { fest: { tag, num: 0 } })
     setRueckfrage(null)
@@ -346,19 +363,23 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         <div className="dialog-hintergrund" onClick={abbrechen}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
             <p>
-              <b>{anzeigeName(hMap.get(rueckfrage.hid)!)}</b>: Ankerzeit {TAG_LABEL(rueckfrage.tag)} {rueckfrage.zeit} – das ist ein
-              anderer Tag als {rueckfrage.a.key}.
+              <b>{anzeigeName(hMap.get(rueckfrage.hid)!)}</b>: Ankerzeit {TAG_LABEL(rueckfrage.tag)} {rueckfrage.zeit}
+              {rueckfrage.gleicherTag ? ` im Abschnitt ${rueckfrage.a.key}.` : ` – das ist ein anderer Tag als ${rueckfrage.a.key}.`}
             </p>
             <p>
-              Im Abschnitt {rueckfrage.a.key} gibt es sonst keine Ankerzeit. Soll der ganze Abschnitt auf den {TAG_LABEL(rueckfrage.tag)}{' '}
-              verlegt werden?
+              Im Abschnitt {rueckfrage.a.key} gibt es sonst keine Ankerzeit.{' '}
+              {rueckfrage.gleicherTag
+                ? `Soll sich der ganze Abschnitt nach dieser Ankerzeit richten, oder kommt nur dieser Besuch in einen neuen Teilabschnitt ${rueckfrage.a.bez}.${rueckfrage.tag}.${naechsteNum(rueckfrage.a.bez, rueckfrage.tag)}?`
+                : `Soll der ganze Abschnitt auf den ${TAG_LABEL(rueckfrage.tag)} verlegt werden?`}
             </p>
             <div className="knoepfe">
               <button onClick={() => verlegen(true)} autoFocus>
-                Ganzen Abschnitt verlegen ({rueckfrage.mitnehmbar.length + 1} Besuche)
+                {rueckfrage.gleicherTag ? 'Ganzer Abschnitt' : 'Ganzen Abschnitt verlegen'} ({rueckfrage.mitnehmbar.length + 1} Besuche)
               </button>
               <button className="klein" onClick={() => verlegen(false)}>
-                Nur diesen Besuch
+                {rueckfrage.gleicherTag
+                  ? `Nur dieser Besuch → ${rueckfrage.a.bez}.${rueckfrage.tag}.${naechsteNum(rueckfrage.a.bez, rueckfrage.tag)}`
+                  : 'Nur diesen Besuch'}
               </button>
               <button className="klein" onClick={abbrechen}>
                 Abbrechen
@@ -473,7 +494,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         </section>
       )}
       <p className="hinweis">
-        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; ohne weitere Ankerzeit wird gefragt, ob der ganze Abschnitt mitzieht).
+        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).
         ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>

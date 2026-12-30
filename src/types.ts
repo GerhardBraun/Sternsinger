@@ -76,8 +76,8 @@ export interface Teilnahme {
   mitgeteilt?: Mitteilung
   /** feste Zuordnung zu einem Bezirk nur für dieses Jahr (Stufe 1, „Bezirk(Jahr)“) */
   bezirk?: number | null
-  /** „hier einordnen“: fester Abschnitt TAG.NUM */
-  fest?: { tag: number; num: number }
+  /** „hier einordnen“: fester Abschnitt TAG.NUM; NUM > 0 (Teilabschnitt) gilt nur mit teil = true */
+  fest?: { tag: number; num: number; teil?: boolean }
   /** „hier herausnehmen“: gesperrte Abschnitte als „TAG.NUM“ */
   gesperrt?: string[]
   /** Ankerzeit „HH:MM“ (auch über 24:00 hinaus möglich) */

@@ -67,7 +67,8 @@ export function erlaubteTage(t: Teilnahme | undefined, tage: number[]): number[]
  * Familien mit Sperren werden in berechnePlan in einem zweiten Durchgang zugeordnet.
  */
 export function zuordnen(t: Teilnahme | undefined, tage: number[], bez: number): Zuordnung | null {
-  if (t?.fest) return { bez, tag: t.fest.tag, num: 0 }
+  // Teilabschnitte (NUM > 0) nur, wenn ausdrücklich über eine Ankerzeit am selben Tag angelegt
+  if (t?.fest) return { bez, tag: t.fest.tag, num: t.fest.teil ? t.fest.num : 0 }
   const tag = erlaubteTage(t, tage)[0]
   return tag === undefined ? null : { bez, tag, num: 0 }
 }
@@ -175,9 +176,9 @@ export function berechnePlan(
 
   const rang = new Map(sortiert.map((x, i) => [x.h.id, i]))
   const setzen = (id: string, z: Zuordnung) => {
-    const key = abschnittKey(z.bez, z.tag, 0)
+    const key = abschnittKey(z.bez, z.tag, z.num)
     gruppen.set(key, [...(gruppen.get(key) ?? []), id])
-    zuordnung.set(id, { ...z, num: 0, min: 0 })
+    zuordnung.set(id, { ...z, min: 0 })
   }
   const zweiterDurchgang: { id: string; bez: number }[] = []
 
