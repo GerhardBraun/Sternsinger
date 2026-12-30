@@ -63,7 +63,26 @@ export function erlaubteTage(t: Teilnahme | undefined, tage: number[]): number[]
 }
 
 /**
- * Zuordnung ohne Sperren: fest oder kleinster erlaubter Tag.
+ * Möglichst wenige Abschnitte je Bezirk (Benutzerprinzip 30.12.): zu den schon feststehenden Tagen
+ * die kleinste Zahl weiterer Tage wählen, sodass jede Familie mindestens einen erlaubten Tag hat;
+ * bei gleicher Zahl die früheren Tage. Familien ohne erlaubten Tag bleiben unberücksichtigt.
+ */
+export function wenigsteTage(vorhanden: Set<number>, erlaubt: number[][]): Set<number> {
+  const offen = erlaubt.filter((e) => e.length && !e.some((t) => vorhanden.has(t)))
+  const kandidaten = [...new Set(offen.flat())].sort((a, b) => a - b)
+  let best: number[] | null = null
+  for (let maske = 0; maske < 1 << kandidaten.length; maske++) {
+    const wahl = kandidaten.filter((_, i) => maske & (1 << i))
+    if (best && wahl.length > best.length) continue
+    if (!offen.every((e) => e.some((t) => wahl.includes(t)))) continue
+    if (!best || wahl.length < best.length || wahl.join(',') < best.join(',')) best = wahl
+  }
+  return new Set([...vorhanden, ...(best ?? [])])
+}
+
+/**
+ * Zuordnung ohne Sperren: fest oder kleinster erlaubter Tag (in berechnePlan ergänzt um
+ * „möglichst wenige Abschnitte je Bezirk“).
  * Familien mit Sperren werden in berechnePlan in einem zweiten Durchgang zugeordnet.
  */
 export function zuordnen(t: Teilnahme | undefined, tage: number[], bez: number): Zuordnung | null {
@@ -181,6 +200,7 @@ export function berechnePlan(
     zuordnung.set(id, { ...z, min: 0 })
   }
   const zweiterDurchgang: { id: string; bez: number }[] = []
+  const frei = new Map<number, { id: string; erlaubt: number[] }[]>() // ohne fest/Sperre, je Bezirk
 
   // 1. Durchgang: feste Zuordnungen und Familien ohne Sperre (kleinster erlaubter Tag)
   for (const { h, bez } of sortiert) {
@@ -195,9 +215,19 @@ export function berechnePlan(
       zweiterDurchgang.push({ id: h.id, bez })
       continue
     }
-    const z = zuordnen(t, besuchsTage(bp, aktion, bez), bez)
-    if (z) setzen(h.id, z)
-    else nichtEinplanbar.push(h.id)
+    if (t?.fest) {
+      setzen(h.id, zuordnen(t, [], bez)!)
+      continue
+    }
+    const erlaubt = erlaubteTage(t, besuchsTage(bp, aktion, bez))
+    if (!erlaubt.length) nichtEinplanbar.push(h.id)
+    else frei.set(bez, [...(frei.get(bez) ?? []), { id: h.id, erlaubt }])
+  }
+  // freie Familien: möglichst wenige Abschnitte je Bezirk, dann jeweils der früheste gewählte Tag
+  for (const [bez, liste] of frei) {
+    const vorhanden = new Set([...gruppen.keys()].filter((k) => k.startsWith(`${bez}.`) && k.endsWith('.0')).map((k) => Number(k.split('.')[1])))
+    const tage = wenigsteTage(vorhanden, liste.map((x) => x.erlaubt))
+    for (const { id, erlaubt } of liste) setzen(id, { bez, tag: erlaubt.find((t) => tage.has(t))!, num: 0 })
   }
 
   // 2. Durchgang: herausgenommene Familien → bestehender Abschnitt des Bezirks mit der kleinsten
