@@ -954,3 +954,21 @@ button.klapp-text {
 .p-reihe-details[open] > summary {
   color: var(--gold);
 }
+.dialog-hintergrund {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.dialog {
+  background: var(--flaeche);
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  padding: 0.8rem 1.1rem;
+  max-width: 34rem;
+  font-size: 13px;
+}

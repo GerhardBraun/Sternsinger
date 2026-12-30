@@ -54,6 +54,14 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const [offen, setOffen] = useState<string | null>(null)
   const [weitereOffen, setWeitereOffen] = useState<Set<string>>(new Set())
   const [zu, setZu] = useState<Set<string>>(new Set())
+  const [rueckfrage, setRueckfrage] = useState<{
+    hid: string
+    a: Abschnitt
+    tag: number
+    zeit: string
+    mitnehmbar: string[]
+  } | null>(null)
+  const [feldStand, setFeldStand] = useState(0)
 
   const hMap = useMemo(() => new Map(haushalte.map((h) => [h.id, h])), [haushalte])
   const tMap = useMemo(() => new Map(teilnahmen.map((t) => [t.haushaltId, t])), [teilnahmen])
@@ -111,17 +119,24 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       const neuerTag = r.tag
       const andere = a.besuche.filter((b) => b.haushaltId !== hid)
       const andereAnker = andere.some((b) => b.anker)
+      const mitnehmbar = andere.filter((b) => !tagAusgeschlossen(teilnahme(b.haushaltId), neuerTag)).map((b) => b.haushaltId)
+      // Mitnahme des ganzen Abschnitts nur nach Rückfrage
+      if (!andereAnker && mitnehmbar.length) return setRueckfrage({ hid, a, tag: neuerTag, zeit: r.zeit, mitnehmbar })
       setT(t, { anker: r.zeit, fest: { tag: neuerTag, num: 0 } })
-      if (!andereAnker) {
-        for (const b of andere) {
-          const tb = teilnahme(b.haushaltId)
-          if (tagAusgeschlossen(tb, neuerTag)) continue
-          setT(tb, { fest: { tag: neuerTag, num: 0 } })
-        }
-      }
       return
     }
     setT(t, { anker: r.zeit })
+  }
+  const verlegen = (ganz: boolean) => {
+    if (!rueckfrage) return
+    const { hid, tag, zeit, mitnehmbar } = rueckfrage
+    setT(teilnahme(hid), { anker: zeit, fest: { tag, num: 0 } })
+    if (ganz) for (const id of mitnehmbar) setT(teilnahme(id), { fest: { tag, num: 0 } })
+    setRueckfrage(null)
+  }
+  const abbrechen = () => {
+    setRueckfrage(null)
+    setFeldStand((n) => n + 1) // Ankerfeld zeigt wieder den gespeicherten Wert
   }
   const tageUmschalten = (bez: number, tag: number) => {
     const aktuell = besuchsTage(bp, aktion, bez)
@@ -168,6 +183,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
           <Kontakt h={h} vorwahl={aktion.vorwahl} />
           <ZeitFeld
+            key={`anker-${feldStand}`}
             wert={t.anker ?? ''}
             platzhalter="Anker"
             klasse="anker-feld"
@@ -326,6 +342,37 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
 
   return (
     <div className="bezirksplanung">
+      {rueckfrage && (
+        <div className="dialog-hintergrund" onClick={abbrechen}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <p>
+              <b>{anzeigeName(hMap.get(rueckfrage.hid)!)}</b>: Ankerzeit {TAG_LABEL(rueckfrage.tag)} {rueckfrage.zeit} – das ist ein
+              anderer Tag als {rueckfrage.a.key}.
+            </p>
+            <p>
+              Im Abschnitt {rueckfrage.a.key} gibt es sonst keine Ankerzeit. Soll der ganze Abschnitt auf den {TAG_LABEL(rueckfrage.tag)}{' '}
+              verlegt werden?
+            </p>
+            <div className="knoepfe">
+              <button onClick={() => verlegen(true)} autoFocus>
+                Ganzen Abschnitt verlegen ({rueckfrage.mitnehmbar.length + 1} Besuche)
+              </button>
+              <button className="klein" onClick={() => verlegen(false)}>
+                Nur diesen Besuch
+              </button>
+              <button className="klein" onClick={abbrechen}>
+                Abbrechen
+              </button>
+            </div>
+            {rueckfrage.mitnehmbar.length < rueckfrage.a.besuche.length - 1 && (
+              <p className="hinweis">
+                {rueckfrage.a.besuche.length - 1 - rueckfrage.mitnehmbar.length} Besuch(e) bleiben in jedem Fall, weil der{' '}
+                {TAG_LABEL(rueckfrage.tag)} dort ausgeschlossen ist.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       <datalist id="strassen-liste-plan">
         {strassenOptionen.map((o) => (
           <option key={o} value={o} />
@@ -426,7 +473,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         </section>
       )}
       <p className="hinweis">
-        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; ohne weitere Ankerzeit zieht der ganze Abschnitt mit).
+        Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; ohne weitere Ankerzeit wird gefragt, ob der ganze Abschnitt mitzieht).
         ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>
