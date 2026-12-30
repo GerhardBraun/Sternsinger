@@ -135,6 +135,8 @@ export interface BezirksPlan {
   bezirke: Record<string, { visitDays?: number[] }>
   /** Reihenfolge je Abschnitt (Schlüssel „BEZ.TAG.NUM“) – Familien, die fehlen, folgen in Standardreihenfolge */
   reihenfolge: Record<string, string[]>
+  /** Reihenfolge der Abschnitte je Tag (Schlüssel = Tag) aus der Sortierleiste; fehlende stehen an ihrem Standardplatz */
+  abschnittFolge?: Record<string, string[]>
   /** isNeighbour: Schlüssel „31-32“ → 0 (angrenzend), 1 (ein Slot Fahrt), false (nicht benachbart) */
   nachbarn?: Record<string, 0 | 1 | false>
   geaendert: number

@@ -824,7 +824,7 @@ table.protokoll td {
 .bp-zeile {
   display: grid;
   /* Zeit · Punkt · Name · Adresse · Kontakt · Anker · Abschnitt · WAZ · Knöpfe */
-  grid-template-columns: 2.7rem 0.55rem minmax(7rem, 1.3fr) minmax(7rem, 1.2fr) minmax(6rem, 1fr) 3.6rem 2.4rem minmax(4rem, 1fr) auto;
+  grid-template-columns: 2.7rem 0.55rem minmax(7rem, 1.3fr) minmax(7rem, 1.2fr) minmax(6rem, 1fr) 3.6rem 3.4rem minmax(4rem, 1fr) auto;
   gap: 0.4rem;
   align-items: center;
   padding: 0.1rem 0.5rem;
@@ -946,7 +946,7 @@ button.klapp-text {
   .bp-zeile .zeitfeld {
     grid-column: 1 / 3;
   }
-  .bp-zeile .zeitfeld.ab-feld {
+  .bp-zeile .ab-feld {
     grid-column: 3;
     justify-self: start;
   }
@@ -985,4 +985,94 @@ button.klapp-text {
   width: 2.4rem;
   text-align: center;
   color: var(--gold);
+}
+.unsichtbar {
+  visibility: hidden;
+}
+.bp-zeile .ab-feld {
+  width: 3.3rem;
+  color: var(--gold);
+  padding: 0.05rem 0.1rem;
+}
+/* Planung: Sortierleiste links, Abschnitte rechts */
+.bp-layout {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+}
+.bp-sortierleiste {
+  position: sticky;
+  top: 0.3rem;
+  max-height: calc(100vh - 1rem);
+  overflow-y: auto;
+  background: var(--flaeche);
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 0.3rem;
+  font-size: 11px;
+}
+.sl-tag + .sl-tag {
+  margin-top: 0.5rem;
+}
+.sl-kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.15rem;
+  color: var(--gold);
+}
+.sl-eintrag {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.05rem 0.15rem;
+  border-radius: 3px;
+  cursor: grab;
+}
+.sl-eintrag:hover {
+  background: var(--flaeche-2);
+}
+.sl-eintrag.gezogen {
+  opacity: 0.4;
+}
+.sl-eintrag.terminiert .sl-zeit {
+  color: var(--gold);
+}
+.sl-key {
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.sl-key:hover {
+  text-decoration: underline;
+}
+.sl-zeit {
+  color: #999;
+  font-variant-numeric: tabular-nums;
+}
+.sl-pfeile {
+  display: flex;
+  gap: 0.1rem;
+}
+.sl-pfeile button.mini {
+  padding: 0 0.2rem;
+}
+@media (max-width: 900px) {
+  .bp-layout {
+    grid-template-columns: 1fr;
+  }
+  .bp-sortierleiste {
+    position: static;
+    max-height: 14rem;
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+  }
+  .sl-tag + .sl-tag {
+    margin-top: 0;
+  }
+  .sl-tag {
+    min-width: 8rem;
+  }
 }

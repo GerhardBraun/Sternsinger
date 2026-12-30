@@ -145,6 +145,33 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   }
   const festIn = (a: Abschnitt): { tag: number; num: number; teil?: boolean } =>
     a.num > 0 ? { tag: a.tag, num: a.num, teil: true } : { tag: a.tag, num: 0 }
+  /** bestehende Abschnitte eines Bezirks als „TAG.NUM“, nach Tag und Nummer */
+  const abschnitteVon = (bez: number) =>
+    erg.tage.flatMap((d) => d.abschnitte.filter((x) => x.bez === bez).map((x) => [x.tag, x.num])).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(([t, n]) => tagNum(t, n))
+  // Sortierleiste: Reihenfolge der Abschnitte eines Tages
+  const [gezogen, setGezogen] = useState<{ tag: number; key: string } | null>(null)
+  const folgeSetzen = (tag: number, keys: string[] | null) => {
+    const neu = { ...(bp.abschnittFolge ?? {}) }
+    if (keys) neu[tag] = keys
+    else delete neu[tag]
+    api.setBezirksPlan({ ...bp, abschnittFolge: neu })
+  }
+  const folgeVerschieben = (tag: number, key: string, ziel: number) => {
+    const keys = (erg.tage.find((d) => d.tag === tag)?.abschnitte ?? []).map((a) => a.key)
+    const i = keys.indexOf(key)
+    if (i < 0 || ziel < 0 || ziel >= keys.length || ziel === i) return
+    keys.splice(i, 1)
+    keys.splice(ziel, 0, key)
+    folgeSetzen(tag, keys)
+  }
+  const zuAbschnitt = (key: string) => {
+    setZu((z) => {
+      const n = new Set(z)
+      n.delete(key)
+      return n
+    })
+    setTimeout(() => document.getElementById(`abschnitt-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }
   const naechsteNum = (bez: number, tag: number) =>
     Math.max(0, ...(erg.tage.find((d) => d.tag === tag)?.abschnitte ?? []).filter((x) => x.bez === bez).map((x) => x.num)) + 1
   const verlegen = (ganz: boolean) => {
@@ -217,6 +244,9 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           />
           <AbschnittFeld
             wert={tagNum(a.tag, a.num)}
+            optionen={abschnitteVon(a.bez)}
+            vorschlag={tagNum(a.tag, naechsteNum(a.bez, a.tag))}
+            bezirk={a.bez}
             onSpeichern={(r) => setT(t, { fest: r.num > 0 ? { tag: r.tag, num: r.num, teil: true } : { tag: r.tag, num: 0 } })}
           />
           <span className="bp-waz" title="Wunsch- und Ausschlusszeiten">
@@ -224,16 +254,18 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             {(t.puffer ?? 0) !== 0 && <span className="gedimmt"> {t.puffer! > 0 ? '+' : ''}{t.puffer! * 10}′</span>}
           </span>
           <span className="bp-knoepfe" onClick={(e) => e.stopPropagation()}>
-            {k.length > 0 && (
-              <span className="warn" title={k.join('\n')}>
-                ⚠
-              </span>
-            )}
-            {fest && (
-              <button className="mini" title="fest eingeordnet – Festlegung lösen" onClick={() => setT(t, { fest: undefined })}>
-                📌
-              </button>
-            )}
+            {/* ⚠ und 📌 behalten ihren Platz, auch wenn sie nicht angezeigt werden */}
+            <span className={k.length ? 'warn' : 'warn unsichtbar'} title={k.join('\n')}>
+              ⚠
+            </span>
+            <button
+              className={fest ? 'mini' : 'mini unsichtbar'}
+              title="fest eingeordnet – Festlegung lösen"
+              tabIndex={fest ? 0 : -1}
+              onClick={() => fest && setT(t, { fest: undefined })}
+            >
+              📌
+            </button>
             <button className="mini" title="nach oben" onClick={() => verschieben(a, i, -1)}>
               ↑
             </button>
@@ -435,6 +467,53 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         </button>
       </div>
 
+      <div className="bp-layout">
+      <aside className="bp-sortierleiste">
+        {tageSichtbar.map((t) => (
+          <div key={t.tag} className="sl-tag">
+            <div className="sl-kopf">
+              <b>{TAG_LABEL(t.tag)}</b>
+              {bp.abschnittFolge?.[t.tag] && (
+                <button className="mini" title="Standardreihenfolge (Teilabschnitte, dann .0 nach Bezirk)" onClick={() => folgeSetzen(t.tag, null)}>
+                  Standard
+                </button>
+              )}
+            </div>
+            {t.abschnitte.map((a, i) => (
+              <div
+                key={a.key}
+                className={`sl-eintrag ${a.terminiert ? 'terminiert' : ''} ${gezogen?.key === a.key ? 'gezogen' : ''}`}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  setGezogen({ tag: t.tag, key: a.key })
+                }}
+                onDragEnd={() => setGezogen(null)}
+                onDragOver={(e) => gezogen?.tag === t.tag && e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (gezogen?.tag === t.tag) folgeVerschieben(t.tag, gezogen.key, i)
+                  setGezogen(null)
+                }}
+              >
+                <span className="sl-key" title="zum Abschnitt springen" onClick={() => zuAbschnitt(a.key)}>
+                  {a.key}
+                </span>
+                <span className="sl-zeit">{uhrzeit(a.start)}</span>
+                <span className="sl-pfeile">
+                  <button className="mini" title="früher" disabled={i === 0} onClick={() => folgeVerschieben(t.tag, a.key, i - 1)}>
+                    ↑
+                  </button>
+                  <button className="mini" title="später" disabled={i === t.abschnitte.length - 1} onClick={() => folgeVerschieben(t.tag, a.key, i + 1)}>
+                    ↓
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </aside>
+      <div className="bp-haupt">
       {tageSichtbar.map((t) => {
         const d = aktion.tage.find((x) => x.tag === t.tag)
         const anzahl = t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)
@@ -465,7 +544,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
               </span>
             </header>
             {t.abschnitte.map((a) => (
-              <div key={a.key} className="bp-abschnitt">
+              <div key={a.key} id={`abschnitt-${a.key}`} className="bp-abschnitt">
                 {markierung(a.uebergang)}
                 {abschnittKopf(a)}
                 {!zu.has(a.key) && (
@@ -480,6 +559,8 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         )
       })}
 
+      </div>
+      </div>
       {erg.nichtEinplanbar.length > 0 && (
         <section className="bp-tag">
           <header className="bp-tagkopf">
@@ -508,7 +589,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       )}
       <p className="hinweis">
         Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; jede Ankerzeit hält ihren Tag fest; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).
-        Feld neben der Ankerzeit = Abschnitt TAG.NUM (z. B. 1.1 = Teilabschnitt 1 am 1.1., 2 = 2.0) · ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
+        Auswahl neben der Ankerzeit = Abschnitt TAG.NUM (bestehende Abschnitte des Bezirks oder „neu …“) · Sortierleiste links: Reihenfolge der Abschnitte je Tag (↑/↓ oder ziehen; Abschnitte ohne Ankerzeit schließen an den vorigen an) · ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>
   )

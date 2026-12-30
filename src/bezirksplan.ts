@@ -268,22 +268,50 @@ export function berechnePlan(
       const ende = letzter ? letzter.min + Math.max(1, letzter.slots) * SLOT : start
       abschnitte.push({ key, bez, tag, num, besuche, terminiert, start, ende })
     }
-    const fest = abschnitte.filter((a) => a.terminiert).sort((a, b) => a.start - b.start || a.bez - b.bez || a.num - b.num)
-    const lose = abschnitte.filter((a) => !a.terminiert).sort((a, b) => a.bez - b.bez || a.num - b.num)
-    let cursor = fest.length ? Math.max(...fest.map((a) => a.ende)) : beginn
-    for (const a of lose) {
-      const dauer = a.ende - a.start
-      for (const b of a.besuche) b.min += cursor
-      a.start = cursor
-      a.ende = cursor + dauer
+    // Reihenfolge: Sortierleiste, sonst Standard (Teilabschnitte nach Bezirk/Nummer, dann die .0 nach Bezirk).
+    // Abschnitte ohne Ankerzeit schließen an den vorigen an; mit Ankerzeit behalten sie ihre Zeiten
+    // (Lücke/Überlappung zum vorigen Abschnitt wird markiert).
+    const nachKey = new Map(abschnitte.map((a) => [a.key, a]))
+    const folge = abschnittsFolge(abschnitte.map((a) => a.key), bp.abschnittFolge?.[tag]).map((k) => nachKey.get(k)!)
+    let cursor = beginn
+    for (let i = 0; i < folge.length; i++) {
+      const a = folge[i]
+      if (!a.terminiert) {
+        const dauer = a.ende - a.start
+        for (const b of a.besuche) b.min += cursor - a.start
+        a.start = cursor
+        a.ende = cursor + dauer
+      }
+      if (i > 0) a.uebergang = a.start - folge[i - 1].ende
       cursor = a.ende
     }
-    const folge = [...fest, ...lose]
-    for (let i = 1; i < folge.length; i++) folge[i].uebergang = folge[i].start - folge[i - 1].ende
     for (const a of folge) for (const b of a.besuche) zuordnung.set(b.haushaltId, { bez: a.bez, tag: a.tag, num: a.num, min: b.min })
     tage.push({ tag, abschnitte: folge })
   }
   return { tage, zuordnung, bezirkVon, nichtEinplanbar, mitglieder }
+}
+
+/** Standardfolge eines Tages: Teilabschnitte (NUM > 0) nach Bezirk und Nummer, dann die .0 nach Bezirk */
+export function standardFolge(keys: string[]): string[] {
+  const teil = (k: string) => k.split('.').map(Number)
+  return [...keys].sort((x, y) => {
+    const [bx, , nx] = teil(x)
+    const [by, , ny] = teil(y)
+    return (nx === 0 ? 1 : 0) - (ny === 0 ? 1 : 0) || bx - by || nx - ny
+  })
+}
+
+/**
+ * Folge nach der Sortierleiste: die dort genannten Abschnitte in deren Reihenfolge auf den Plätzen,
+ * die sie in der Standardfolge einnehmen; nicht genannte (neue) bleiben an ihrem Standardplatz.
+ */
+export function abschnittsFolge(keys: string[], gespeichert: string[] | undefined): string[] {
+  const std = standardFolge(keys)
+  if (!gespeichert?.length) return std
+  const rang = new Map(gespeichert.map((k, i) => [k, i]))
+  const bekannt = std.filter((k) => rang.has(k)).sort((a, b) => rang.get(a)! - rang.get(b)!)
+  let i = 0
+  return std.map((k) => (rang.has(k) ? bekannt[i++] : k))
 }
 
 // ---------------------------------------------------------------- Kürzel

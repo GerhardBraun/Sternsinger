@@ -1,55 +1,51 @@
-import { useEffect, useState } from 'react'
 import { abschnittLesen } from '../bezirksplan'
 
 /**
- * Eingabe- und Anzeigefeld für den Abschnitt eines Besuchs im Format TAG.NUM (Bezirk bleibt).
- * Speichert beim Verlassen oder mit Enter; leer oder unverändert = keine Änderung, Escape = zurück.
+ * Auswahl des Abschnitts eines Besuchs (TAG.NUM, Bezirk bleibt): die bestehenden Abschnitte des Bezirks
+ * und zuletzt „neu …“ (fragt TAG.NUM ab, Vorschlag = nächste freie Nummer am selben Tag).
  */
 export default function AbschnittFeld({
   wert,
+  optionen,
+  vorschlag,
+  bezirk,
   onSpeichern,
 }: {
   /** „TAG.NUM“ des jetzigen Abschnitts */
   wert: string
+  /** bestehende Abschnitte des Bezirks als „TAG.NUM“ */
+  optionen: string[]
+  vorschlag: string
+  bezirk: number
   onSpeichern: (r: { tag: number; num: number }) => void
 }) {
-  const [v, setV] = useState(wert)
-  const [fehler, setFehler] = useState(false)
-  useEffect(() => {
-    setV(wert)
-    setFehler(false)
-  }, [wert])
-
-  const fertig = () => {
-    const s = v.trim()
-    if (!s || s === wert) {
-      setV(wert)
-      setFehler(false)
+  const liste = optionen.includes(wert) ? optionen : [...optionen, wert]
+  const waehlen = (v: string) => {
+    if (v === wert) return
+    if (v === 'neu') {
+      const e = window.prompt(`Neuer Abschnitt für Bezirk ${bezirk} – TAG.NUM (z. B. 1.2 = Teilabschnitt 2 am 1.1., 2 = 2.0):`, vorschlag)
+      const r = e ? abschnittLesen(e) : null
+      if (e && !r) window.alert(`„${e}“ ist kein Abschnitt im Format TAG.NUM.`)
+      if (r) onSpeichern(r)
       return
     }
-    const r = abschnittLesen(s)
-    if (!r) return setFehler(true)
-    setFehler(false)
-    setV(`${r.tag}.${r.num}`)
-    if (`${r.tag}.${r.num}` !== wert) onSpeichern(r)
+    const r = abschnittLesen(v)
+    if (r) onSpeichern(r)
   }
-
   return (
-    <input
-      className={`zeitfeld ab-feld ${fehler ? 'fehler' : ''}`}
-      value={v}
-      title="Abschnitt TAG.NUM: 1.1 = Teilabschnitt 1 am 1.1. · 2 = 2.0 (Standardabschnitt am 2.1.)"
-      inputMode="decimal"
+    <select
+      className="mini ab-feld"
+      value={wert}
+      title="Abschnitt TAG.NUM – bestehende Abschnitte des Bezirks oder „neu …“"
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setV(e.target.value)}
-      onBlur={fertig}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-        if (e.key === 'Escape') {
-          setV(wert)
-          setFehler(false)
-        }
-      }}
-    />
+      onChange={(e) => waehlen(e.target.value)}
+    >
+      {liste.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+      <option value="neu">neu …</option>
+    </select>
   )
 }
