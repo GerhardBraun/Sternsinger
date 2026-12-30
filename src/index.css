@@ -972,3 +972,8 @@ button.klapp-text {
   max-width: 34rem;
   font-size: 13px;
 }
+.zeitfeld.ab-feld {
+  width: 2.4rem;
+  text-align: center;
+  color: var(--gold);
+}

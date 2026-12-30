@@ -21,6 +21,7 @@ import MitteilungEingabe from './MitteilungEingabe'
 import { KontaktEditor, ZeitenEditor } from './Editoren'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
+import AbschnittFeld from './AbschnittFeld'
 
 const dauer = (min: number) => (min % 60 === 0 ? `${min / 60} h` : min > 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
 
@@ -91,7 +92,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const herausnehmen = (hid: string, a: Abschnitt) => {
     const t = teilnahme(hid)
     // aus einem Teilabschnitt zurück in den Hauptabschnitt des Tages
-    if (a.num > 0) return setT(t, { fest: undefined })
+    if (a.num > 0) return setT(t, { fest: { tag: a.tag, num: 0 } })
     const tn = tagNum(a.tag, a.num)
     const gesperrt = [...new Set([...(t.gesperrt ?? []), tn])]
     const istFestHier = t.fest && t.fest.tag === a.tag && t.fest.num === a.num
@@ -208,6 +209,10 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             platzhalter="Anker"
             klasse="anker-feld"
             onSpeichern={(r) => ankerSetzen(h.id, a, r)}
+          />
+          <AbschnittFeld
+            wert={tagNum(a.tag, a.num)}
+            onSpeichern={(r) => setT(t, { fest: r.num > 0 ? { tag: r.tag, num: r.num, teil: true } : { tag: r.tag, num: 0 } })}
           />
           <span className="bp-waz" title="Wunsch- und Ausschlusszeiten">
             {zeitenKurz(t)}
@@ -498,7 +503,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       )}
       <p className="hinweis">
         Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; jede Ankerzeit hält ihren Tag fest; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).
-        ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
+        Feld neben der Ankerzeit = Abschnitt TAG.NUM (z. B. 1.1 = Teilabschnitt 1 am 1.1., 2 = 2.0) · ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>
   )

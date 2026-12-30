@@ -14,6 +14,15 @@ export const SLOT = 10
 export const abschnittKey = (bez: number, tag: number, num: number) => `${bez}.${tag}.${num}`
 export const tagNum = (tag: number, num: number) => `${tag}.${num}`
 
+/** „1.2“, „1,2“, „1 2“ oder „2“ (= 2.0) → Tag und Nummer des Teilabschnitts */
+export function abschnittLesen(s: string): { tag: number; num: number } | null {
+  const m = s.trim().match(/^(\d)(?:\s*[.,\s]\s*(\d{1,2}))?$/)
+  if (!m) return null
+  const tag = Number(m[1])
+  if (tag < 1 || tag > 6) return null
+  return { tag, num: m[2] ? Number(m[2]) : 0 }
+}
+
 /** Bezirk nach der dreistufigen Fallback-Hierarchie */
 export function effektiverBezirk(h: Haushalt, t: Teilnahme | undefined, strassen: Map<string, Strasse>): number | null {
   if (t?.bezirk !== undefined && t.bezirk !== null) return t.bezirk
