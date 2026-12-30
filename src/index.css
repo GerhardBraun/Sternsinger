@@ -1076,3 +1076,13 @@ button.klapp-text {
     min-width: 8rem;
   }
 }
+.tag-knopf.absage {
+  color: #f0a0a0;
+}
+.tag-knopf.absage.aktiv {
+  background: #4a1f1f;
+  border-color: #c24b4b;
+}
+.bp-abgesagt > summary {
+  cursor: pointer;
+}

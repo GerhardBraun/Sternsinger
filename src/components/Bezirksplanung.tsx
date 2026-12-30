@@ -1,13 +1,14 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { StoreApi } from '../App'
-import { abschnittKey, besuchsTage, tagAusgeschlossen, tagNum, type Abschnitt } from '../bezirksplan'
+import { abschnittKey, besuchsTage, effektiverBezirk, tagAusgeschlossen, tagNum, type Abschnitt } from '../bezirksplan'
 import {
   adresse,
   anzeigeName,
+  haushaltVergleich,
   leereTeilnahme,
   ortsNamen,
   strassenAnzeige,
-
+  strassenIndex,
   suchText,
   TAG_LABEL,
   telefonAnzeige,
@@ -92,6 +93,10 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const q = suchText(suche)
   const passt = (h: Haushalt | undefined) =>
     !!h && (!q || suchText(`${h.name} ${h.vorname} ${adresse(h, ortsKuerzel)} ${h.telefon} ${h.mobil ?? ''}`).includes(q))
+  const strassenMap = useMemo(() => strassenIndex(strassen), [strassen])
+  const abgesagt = haushalte
+    .filter((h) => !h.geloescht && !h.gestrichen && tMap.get(h.id)?.status === 'abgesagt' && passt(h))
+    .sort(haushaltVergleich)
 
   // ---------------------------------------------------------------- Aktionen
   const herausnehmen = (hid: string, a: Abschnitt) => {
@@ -308,7 +313,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             </details>
             <details className="p-reihe-details">
               <summary>Wunsch- und Ausschlusszeiten{zeitenKurz(t) ? ` (${zeitenKurz(t)})` : ''}</summary>
-              <ZeitenEditor api={api} h={h} t={t} />
+              <ZeitenEditor api={api} h={h} t={t} mitAbsage />
             </details>
             <details className="p-reihe-details">
               <summary>Kontaktdaten</summary>
@@ -586,6 +591,33 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
               )
             })}
         </section>
+      )}
+      {abgesagt.length > 0 && (
+        <details className="bp-tag bp-abgesagt">
+          <summary className="bp-tagkopf">
+            <b>Abgesagt ({abgesagt.length})</b>
+            <span className="g-info">werden nicht eingeplant · ↺ nimmt die Absage zurück</span>
+          </summary>
+          {abgesagt.map((h) => {
+            const t = teilnahme(h.id)
+            return (
+              <div key={h.id} className={`bp-zeile anders st-${t.status}`}>
+                <span className="bp-zeit">–</span>
+                <span className="punkt" />
+                <span className="bp-name">{anzeigeName(h)}</span>
+                <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+                <Kontakt h={h} vorwahl={aktion.vorwahl} />
+                <span className="gedimmt bp-ueber2">Bezirk {effektiverBezirk(h, t, strassenMap) ?? '–'}</span>
+                <span className="bp-waz">{zeitenKurz(t)}</span>
+                <span className="bp-knoepfe">
+                  <button className="mini aktion" title="Absage zurücknehmen (Status wieder „offen“)" onClick={() => setT(t, { status: 'offen' })}>
+                    ↺
+                  </button>
+                </span>
+              </div>
+            )
+          })}
+        </details>
       )}
       <p className="hinweis">
         Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; jede Ankerzeit hält ihren Tag fest; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).

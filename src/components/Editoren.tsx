@@ -5,7 +5,7 @@ import { Feld, Haken } from './Feld'
 import ZeitFeld from './ZeitFeld'
 
 /** Wunsch- und Ausschlusszeiten je Aktionstag (egal → nicht → Wunsch, optional von–bis) */
-export function ZeitenEditor({ api, h, t }: { api: StoreApi; h: Haushalt; t: Teilnahme }) {
+export function ZeitenEditor({ api, h, t, mitAbsage = false }: { api: StoreApi; h: Haushalt; t: Teilnahme; mitAbsage?: boolean }) {
   const { aktion } = api.store
   const setT = (teil: Partial<Teilnahme>) => api.setTeilnahme({ ...t, ...teil, geaendert: Date.now() })
   const zeitFuer = (tag: number) => t.zeiten.find((z) => z.tag === tag)
@@ -49,6 +49,15 @@ export function ZeitenEditor({ api, h, t }: { api: StoreApi; h: Haushalt; t: Tei
               </div>
             )
           })}
+        {mitAbsage && (
+          <button
+            className={t.status === 'abgesagt' ? 'tag-knopf absage aktiv' : 'tag-knopf absage'}
+            title={t.status === 'abgesagt' ? 'Absage zurücknehmen (Status wieder „offen“)' : 'Familie hat für dieses Jahr abgesagt – nicht einplanen'}
+            onClick={() => setT({ status: t.status === 'abgesagt' ? 'offen' : 'abgesagt' })}
+          >
+            {t.status === 'abgesagt' ? '✕ abgesagt' : 'abgesagt'}
+          </button>
+        )}
       </div>
       <p className="hinweis">
         Ohne Uhrzeit gilt der ganze Tag. Tippen wechselt: egal → nicht → Wunsch. Uhrzeit auch als Kürzel (42 = 14:20).
