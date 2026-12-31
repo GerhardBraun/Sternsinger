@@ -5,6 +5,7 @@ import { uhrzeit } from '../plan'
 import { KontaktEditor, ZeitenEditor } from './Editoren'
 import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
+import SpendeEditor from './SpendeEditor'
 
 export default function HaushaltKarte({
   api,
@@ -67,6 +68,11 @@ export default function HaushaltKarte({
       <fieldset>
         <legend>Besuchszeit {geplant ? `– geplant ${TAG_LABEL(geplant.tag)} ${uhrzeit(geplant.min)} (Abschnitt ${geplant.bez}.${geplant.tag}.${geplant.num})` : '– noch nicht eingeplant'}</legend>
         <MitteilungEingabe api={api} h={h} geplant={geplant ? { tag: geplant.tag, min: geplant.min } : undefined} />
+      </fieldset>
+
+      <fieldset>
+        <legend>Spende {aktion.jahr} (bei Quittungsbitte oder Überweisung)</legend>
+        <SpendeEditor api={api} t={t} />
       </fieldset>
 
       <fieldset>

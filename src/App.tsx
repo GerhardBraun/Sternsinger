@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Auswertung from './components/Auswertung'
 import Daten from './components/Daten'
 import Planung from './components/Planung'
 import ProtokollAnsicht from './components/Protokoll'
@@ -27,13 +28,15 @@ import {
   saveProtokoll,
   saveStrassen,
   saveTeilnahmen,
+  loadZaehlungen,
+  saveZaehlungen,
   delSimulation,
   loadSimulation,
   saveSimulation,
 } from './storage'
-import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme } from './types'
+import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme, Zaehlung } from './types'
 
-type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'tour' | 'protokoll' | 'daten'
+type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'tour' | 'protokoll' | 'auswertung' | 'daten'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'verzeichnis', label: 'Verzeichnis' },
@@ -41,6 +44,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'uebersicht', label: 'Übersicht' },
   { id: 'tour', label: 'Tour' },
   { id: 'protokoll', label: 'Protokoll' },
+  { id: 'auswertung', label: 'Auswertung' },
   { id: 'daten', label: 'Daten' },
 ]
 
@@ -52,6 +56,7 @@ export interface Store {
   plan: Plan
   protokoll: ProtokollEintrag[]
   bezirksplan: BezirksPlan
+  zaehlungen: Zaehlung[]
 }
 
 export interface StoreApi {
@@ -64,6 +69,7 @@ export interface StoreApi {
   setAktion: (a: Aktion) => void
   setPlan: (p: Plan) => void
   setProtokoll: (e: ProtokollEintrag) => void
+  setZaehlung: (z: Zaehlung) => void
   ersetzen: (s: Store) => Promise<void>
   /** Beginn einer laufenden Simulation (ms) oder null */
   simulation: number | null
@@ -87,15 +93,16 @@ export default function App() {
   useEffect(() => {
     ;(async () => {
       const aktion = await loadAktion()
-      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan] = await Promise.all([
+      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen] = await Promise.all([
         loadStrassen(),
         loadHaushalte(),
         loadTeilnahmen(aktion.jahr),
         loadPlan(aktion.jahr),
         loadProtokoll(aktion.jahr),
         loadBezirksPlan(aktion.jahr),
+        loadZaehlungen(aktion.jahr),
       ])
-      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan }
+      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen }
       const sim = await loadSimulation<Store>()
       if (sim) setSimulation(sim.start)
       // Browser bitten, die Daten nicht bei Speicherknappheit zu löschen
@@ -151,7 +158,8 @@ export default function App() {
       const plan = jahrWechsel ? await loadPlan(a.jahr) : ref.current?.plan ?? leererPlan(a.jahr)
       const protokoll = jahrWechsel ? await loadProtokoll(a.jahr) : ref.current?.protokoll ?? []
       const bezirksplan = jahrWechsel ? await loadBezirksPlan(a.jahr) : ref.current?.bezirksplan ?? leererBezirksPlan(a.jahr)
-      aendern((s) => ({ ...s, aktion: a, teilnahmen, plan, protokoll, bezirksplan }))
+      const zaehlungen = jahrWechsel ? await loadZaehlungen(a.jahr) : ref.current?.zaehlungen ?? []
+      aendern((s) => ({ ...s, aktion: a, teilnahmen, plan, protokoll, bezirksplan, zaehlungen }))
       void saveAktion(a)
     },
     [aendern],
@@ -184,8 +192,22 @@ export default function App() {
     [aendern],
   )
 
-  const ersetzen = useCallback(async (s: Store) => {
+  const setZaehlung = useCallback(
+    (z: Zaehlung) => {
+      const neu = aendern((s) => {
+        const da = s.zaehlungen.some((x) => x.id === z.id)
+        return { ...s, zaehlungen: da ? s.zaehlungen.map((x) => (x.id === z.id ? z : x)) : [...s.zaehlungen, z] }
+      })
+      if (neu) void saveZaehlungen(neu.aktion.jahr, neu.zaehlungen)
+    },
+    [aendern],
+  )
+
+  const ersetzen = useCallback(async (roh: Store) => {
+    // ältere Stände (z. B. Simulationssicherung) kennen noch keine Zählungen
+    const s = { ...roh, zaehlungen: roh.zaehlungen ?? [] }
     await Promise.all([
+      saveZaehlungen(s.aktion.jahr, s.zaehlungen),
       saveAktion(s.aktion),
       saveStrassen(s.strassen),
       saveHaushalte(s.haushalte),
@@ -257,13 +279,14 @@ export default function App() {
             setPlan,
             setBezirksPlan,
             setProtokoll,
+            setZaehlung,
             ersetzen,
             simulation,
             simStarten,
             simBeenden,
           }
         : null,
-    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, ersetzen, simulation, simStarten, simBeenden],
+    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, setZaehlung, ersetzen, simulation, simStarten, simBeenden],
   )
 
   if (!api) return <div className="loading">Lade …</div>
@@ -301,6 +324,7 @@ export default function App() {
         {tab === 'handplanung' && <Planung api={api} />}
         {tab === 'tour' && <Begleitung api={api} onDaten={() => setTab('daten')} />}
         {tab === 'protokoll' && <ProtokollAnsicht api={api} />}
+        {tab === 'auswertung' && <Auswertung api={api} />}
         {tab === 'daten' && <Daten api={api} />}
       </main>
     </div>

@@ -59,7 +59,16 @@ export function autoProtokoll(
     )
   else if (!neu.besucht && alt?.besucht) l = eintragen(l, id, 'besuch', 'Besuch zurückgenommen', true)
   if (JSON.stringify(alt?.spende ?? null) !== JSON.stringify(neu.spende ?? null) && neu.spende)
-    l = eintragen(l, id, 'spende', `Spende ${neu.spende.betrag ?? '?'} €${neu.spende.quittung ? ' – Quittung erbeten' : ''}`, true)
+    l = eintragen(
+      l,
+      id,
+      'spende',
+      `Spende ${neu.spende.betrag !== undefined ? neu.spende.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 }) : '?'} €` +
+        `${neu.spende.art === 'ueberweisung' ? ' (Überweisung)' : ''}` +
+        `${neu.spende.ausgestellt ? ' – Quittung ausgestellt' : neu.spende.quittung ? ' – Quittung erbeten' : ''}`,
+      true,
+    )
+  else if (alt?.spende && !neu.spende) l = eintragen(l, id, 'spende', 'Spende entfernt', true)
   return l
 }
 

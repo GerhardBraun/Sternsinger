@@ -1407,3 +1407,193 @@ select.filter-aktiv {
   border-color: var(--gold);
   color: var(--gold);
 }
+
+/* ---- Auswertung ---- */
+.auswertung .klebt {
+  padding-bottom: 0.4rem;
+}
+input.betrag-feld {
+  width: 5.2rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding: 0.15rem 0.3rem;
+}
+input.betrag-feld.ungueltig {
+  border-color: var(--st-abgesagt);
+  color: #f08a8a;
+}
+.zaehlhilfe {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: start;
+}
+.zh-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.zh-eintrag {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: var(--flaeche);
+  color: #ddd;
+  border: 1px solid var(--linie);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.zh-eintrag.aktiv {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.zh-neu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+.zh-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.zh-bez {
+  width: 12rem;
+}
+.zh-gesamt {
+  font-size: 1.25em;
+}
+.zh-gesamt b {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.zh-spalten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+.zh-tabelle {
+  border-collapse: collapse;
+}
+.zh-tabelle th {
+  text-align: left;
+  color: var(--gold);
+  font-weight: 600;
+  padding: 0.2rem 0.5rem 0.2rem 0;
+}
+.zh-tabelle td {
+  padding: 0.12rem 0.6rem 0.12rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.zh-tabelle td:first-child {
+  text-align: right;
+  min-width: 4.2rem;
+}
+.zh-tabelle tr.fehler td {
+  color: #f08a8a;
+}
+.zh-tabelle tr.summe td {
+  border-top: 1px solid var(--linie);
+  font-weight: 600;
+  padding-top: 0.3rem;
+}
+.zh-notiz {
+  flex: 1 1 12rem;
+}
+.zh-leer {
+  padding: 1rem;
+}
+.spende-editor {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+input.datum-feld {
+  width: 8.2rem;
+}
+input.datum-feld.abgeleitet {
+  color: var(--gedimmt);
+}
+.quittung-offen {
+  color: var(--gold) !important;
+}
+.quittung-ausgestellt {
+  color: #8fd19e !important;
+}
+.sp-treffer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+}
+.sp-tabelle,
+.erg-tabelle {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.sp-tabelle th,
+.erg-tabelle th {
+  text-align: left;
+  color: var(--gold);
+  background: var(--flaeche-2);
+  padding: 0.25rem 0.4rem;
+}
+.sp-tabelle td,
+.erg-tabelle td {
+  padding: 0.15rem 0.4rem;
+  border-bottom: 1px solid #242424;
+}
+.sp-tabelle td.betrag,
+.erg-tabelle td.betrag {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sp-tag td {
+  background: var(--flaeche-2);
+  color: var(--gold);
+  font-weight: 600;
+  padding-top: 0.4rem;
+}
+.sp-unter td {
+  color: var(--gedimmt);
+  font-style: italic;
+  padding-top: 0.3rem;
+}
+.sp-tabelle tr.klein td {
+  opacity: 0.8;
+}
+.warn {
+  color: #f08a8a;
+}
+.erg-tabelle {
+  max-width: 44rem;
+}
+.erg-tabelle tr.summe td {
+  border-top: 1px solid var(--linie);
+  font-weight: 600;
+}
+.erg-tabelle tr.gesamt td {
+  border-top: 2px solid var(--gold);
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 1.1em;
+}
+.erg-tabelle tr.getrennt td {
+  color: var(--gedimmt);
+  padding-top: 0.8rem;
+}
+@media (max-width: 900px) {
+  .zaehlhilfe {
+    grid-template-columns: 1fr;
+  }
+  input.betrag-feld {
+    width: 6.5rem;
+    font-size: 15px;
+    min-height: 2rem;
+  }
+}

@@ -1,0 +1,202 @@
+import type { StoreApi } from './App'
+import type { Haushalt, Spende, Teilnahme, ZaehlArt, Zaehlung } from './types'
+
+/** Münzen in Cent, Scheine in € – absteigend wie auf dem Zählbrett */
+export const MUENZEN = [200, 100, 50, 20, 10, 5, 2, 1]
+export const SCHEINE = [500, 200, 100, 50, 20, 10, 5]
+
+export const ZAEHL_ART_LABEL: Record<ZaehlArt, string> = {
+  tag: 'Sammlung',
+  kollekte_saso: 'Kollekte Sa/So',
+  kollekte_6: 'Kollekte 6.1.',
+  sonstig: 'Sonstiges',
+}
+
+/** Quittungsliste: Spenden unter diesem Betrag stehen am Ende des Tages (Abwägung) */
+export const QUITTUNG_GRENZE = 50
+
+const runden = (x: number) => Math.round(x * 100) / 100
+
+/** „84“, „84,50“, „84.5“, „1.234,50“ → Zahl; leer → undefined; ungültig → NaN */
+export function betragLesen(text: string): number | undefined {
+  const t = text.trim().replace(/\s|€/g, '')
+  if (!t) return undefined
+  const norm = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
+  if (!/^\d+(\.\d{0,2})?$/.test(norm)) return NaN
+  return runden(Number(norm))
+}
+
+export function euro(x: number | undefined, mitZeichen = true): string {
+  if (x === undefined || Number.isNaN(x)) return ''
+  const s = x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return mitZeichen ? `${s} €` : s
+}
+
+export function muenzLabel(cent: number): string {
+  return cent >= 100 ? `${cent / 100} €` : `${cent} ct`
+}
+
+export function muenzSumme(z: Zaehlung): number {
+  return runden(MUENZEN.reduce((s, c) => s + (z.muenzen[c] ?? 0), 0))
+}
+
+export function scheinSumme(z: Zaehlung): number {
+  return SCHEINE.reduce((s, w) => s + (z.scheine[w] ?? 0) * w, 0)
+}
+
+export function zaehlSumme(z: Zaehlung): number {
+  return runden(muenzSumme(z) + scheinSumme(z) + (z.pauschal ?? 0))
+}
+
+/** Münzbetrag passt nicht zur Stückelung (z. B. 3 € in 2-€-Münzen) */
+export function muenzFehler(cent: number, betrag: number | undefined): boolean {
+  if (!betrag) return false
+  return Math.round(betrag * 100) % cent !== 0
+}
+
+export function zaehlTitel(z: Zaehlung): string {
+  if (z.art === 'tag') return `${ZAEHL_ART_LABEL.tag} ${z.tag ?? '?'}.1.${z.bezeichnung ? ` · ${z.bezeichnung}` : ''}`
+  return `${ZAEHL_ART_LABEL[z.art]}${z.bezeichnung ? ` · ${z.bezeichnung}` : ''}`
+}
+
+const p2 = (n: number) => String(n).padStart(2, '0')
+export const isoDatum = (jahr: number, monat: number, tag: number) => `${jahr}-${p2(monat)}-${p2(tag)}`
+export function datumKurz(iso: string | undefined): string {
+  if (!iso) return '–'
+  const [j, m, t] = iso.split('-').map(Number)
+  return `${t}.${m}.${String(j).slice(2)}`
+}
+
+/** Eingangsdatum: Überweisungstag bzw. bei bar der Besuchstag (Datum überschreibbar) */
+export function eingangsDatum(t: Teilnahme, jahr: number): string | undefined {
+  const s = t.spende
+  if (!s) return undefined
+  if (s.datum) return s.datum
+  if ((s.art ?? 'bar') === 'bar' && t.besucht?.art !== 'nicht_da' && t.besucht) return isoDatum(jahr, 1, t.besucht.tag)
+  return undefined
+}
+
+export type QuittungStand = 'nicht_erbeten' | 'offen' | 'ausgestellt'
+export function quittungStand(s: Spende | undefined): QuittungStand {
+  if (!s?.quittung) return 'nicht_erbeten'
+  return s.ausgestellt ? 'ausgestellt' : 'offen'
+}
+export const QUITTUNG_LABEL: Record<QuittungStand, string> = {
+  nicht_erbeten: 'nicht erbeten',
+  offen: 'noch nicht',
+  ausgestellt: 'ausgestellt',
+}
+export function quittungSetzen(s: Spende, q: QuittungStand): Spende {
+  if (q === 'nicht_erbeten') return { ...s, quittung: false, ausgestellt: undefined }
+  if (q === 'offen') return { ...s, quittung: true, ausgestellt: undefined }
+  return { ...s, quittung: true, ausgestellt: s.ausgestellt ?? Date.now() }
+}
+
+export interface SpendenZeile {
+  h: Haushalt
+  t: Teilnahme
+  datum?: string
+  betrag?: number
+}
+
+export function spendenZeilen(haushalte: Haushalt[], teilnahmen: Teilnahme[], jahr: number): SpendenZeile[] {
+  const hMap = new Map(haushalte.map((h) => [h.id, h]))
+  const l: SpendenZeile[] = []
+  for (const t of teilnahmen) {
+    const h = hMap.get(t.haushaltId)
+    if (!h || !t.spende) continue
+    l.push({ h, t, datum: eingangsDatum(t, jahr), betrag: t.spende.betrag })
+  }
+  return l.sort(
+    (a, b) =>
+      (a.datum ?? '9999').localeCompare(b.datum ?? '9999') ||
+      a.h.name.localeCompare(b.h.name, 'de') ||
+      a.h.vorname.localeCompare(b.h.vorname, 'de'),
+  )
+}
+
+/** Quittungsliste: nach Eingangsdatum; je Tag zuerst ab 50 €, dann die kleineren Beträge (Abwägung) */
+export function quittungsListe(zeilen: SpendenZeile[]): { datum?: string; gross: SpendenZeile[]; klein: SpendenZeile[] }[] {
+  const tage = new Map<string, SpendenZeile[]>()
+  for (const z of zeilen) {
+    if (!z.t.spende?.quittung) continue
+    const k = z.datum ?? ''
+    tage.set(k, [...(tage.get(k) ?? []), z])
+  }
+  return [...tage.entries()]
+    .sort(([a], [b]) => (a || '9999').localeCompare(b || '9999'))
+    .map(([datum, l]) => ({
+      datum: datum || undefined,
+      gross: l.filter((z) => (z.betrag ?? 0) >= QUITTUNG_GRENZE),
+      klein: l.filter((z) => (z.betrag ?? 0) < QUITTUNG_GRENZE),
+    }))
+}
+
+/** CSV für Excel (Semikolon, deutsche Dezimalzahlen, UTF-8 mit BOM) */
+export function quittungsCsv(
+  gruppen: ReturnType<typeof quittungsListe>,
+  anschrift: (h: Haushalt) => { strasse: string; ort: string },
+): string {
+  const feld = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
+  const zeilen = [['Eingang', 'Name', 'Vorname', 'Straße', 'Nr.', 'PLZ', 'Ort', 'Betrag', 'Art', 'Quittung', 'Hinweis']]
+  for (const g of gruppen)
+    for (const [z, klein] of [...g.gross.map((z) => [z, false] as const), ...g.klein.map((z) => [z, true] as const)])
+      zeilen.push([
+        datumKurz(z.datum),
+        z.h.name,
+        z.h.vorname,
+        anschrift(z.h).strasse,
+        z.h.hnr,
+        z.h.plz,
+        anschrift(z.h).ort,
+        euro(z.betrag, false),
+        z.t.spende?.art === 'ueberweisung' ? 'Überweisung' : 'bar',
+        QUITTUNG_LABEL[quittungStand(z.t.spende)],
+        klein ? `unter ${QUITTUNG_GRENZE} €` : '',
+      ])
+  return '\uFEFF' + zeilen.map((r) => r.map((x) => feld(String(x ?? ''))).join(';')).join('\r\n')
+}
+
+export interface Ergebnis {
+  tage: { tag: number; bar: number; zaehlungen: number; besuche: number; nichtDa: number }[]
+  sonstig: number
+  kollekte6: number
+  kollekteSaSo: number
+  ueberweisungen: number
+  ueberweisungenAnzahl: number
+  /** an das Hilfswerk: Sammlung bar + Sonstiges + Kollekte 6.1. + Überweisungen */
+  sammelergebnis: number
+}
+
+export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: number[]): Ergebnis {
+  const aktiv = zaehlungen.filter((z) => !z.geloescht)
+  const summe = (f: (z: Zaehlung) => boolean) => runden(aktiv.filter(f).reduce((s, z) => s + zaehlSumme(z), 0))
+  const alleTage = [...new Set([...tage, ...aktiv.filter((z) => z.art === 'tag' && z.tag).map((z) => z.tag!)])].sort((a, b) => a - b)
+  const tz = alleTage.map((tag) => ({
+    tag,
+    bar: summe((z) => z.art === 'tag' && z.tag === tag),
+    zaehlungen: aktiv.filter((z) => z.art === 'tag' && z.tag === tag).length,
+    besuche: teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art !== 'nicht_da').length,
+    nichtDa: teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art === 'nicht_da').length,
+  }))
+  const ueb = teilnahmen.filter((t) => t.spende?.art === 'ueberweisung' && t.spende.betrag)
+  const ueberweisungen = runden(ueb.reduce((s, t) => s + (t.spende!.betrag ?? 0), 0))
+  const sonstig = summe((z) => z.art === 'sonstig')
+  const kollekte6 = summe((z) => z.art === 'kollekte_6')
+  return {
+    tage: tz,
+    sonstig,
+    kollekte6,
+    kollekteSaSo: summe((z) => z.art === 'kollekte_saso'),
+    ueberweisungen,
+    ueberweisungenAnzahl: ueb.length,
+    sammelergebnis: runden(tz.reduce((s, t) => s + t.bar, 0) + sonstig + kollekte6 + ueberweisungen),
+  }
+}
+
+/** Spende ändern; Tourdaten-Zeitstempel setzen, damit der Abgleich die jüngere Spendeneingabe übernimmt */
+export function spendeSetzen(api: StoreApi, t: Teilnahme, s: Spende | undefined) {
+  const jetzt = Date.now()
+  api.setTeilnahme({ ...t, spende: s, tourGeaendert: jetzt, geaendert: jetzt })
+}
+

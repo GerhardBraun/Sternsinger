@@ -86,10 +86,41 @@ export interface Teilnahme {
   puffer?: number
   /** protokollierte Besuchszeit (tatsächlich erfolgt) */
   besucht?: { tag: number; zeit: string; erfasst: number; art?: 'besucht' | 'nicht_da' }
-  /** Spende bei Quittungsbitte (Begleitmodus) */
-  spende?: { betrag?: number; quittung?: boolean }
+  /** persönlich zugeordnete Spende (Quittungsbitte oder Überweisung) */
+  spende?: Spende
   /** letzte Änderung an besucht/spende (auch Zurücknehmen) – beim Abgleich gewinnen die jüngeren Tourdaten */
   tourGeaendert?: number
+  geaendert: number
+}
+
+/** Spende einer Familie. quittung = erbeten; ausgestellt = Zeitpunkt der Ausstellung */
+export interface Spende {
+  betrag?: number
+  quittung?: boolean
+  ausgestellt?: number
+  /** Standard: bar */
+  art?: 'bar' | 'ueberweisung'
+  /** Eingangsdatum „YYYY-MM-DD“ (Überweisungstag; bei bar Standard = Besuchstag) */
+  datum?: string
+}
+
+export type ZaehlArt = 'tag' | 'kollekte_saso' | 'kollekte_6' | 'sonstig'
+
+/** Eine Zählung mit dem Zählbrett: Münzen als Betrag (€) je Stückelung, Scheine als Anzahl */
+export interface Zaehlung {
+  id: string
+  art: ZaehlArt
+  /** Aktionstag (bei art 'tag') */
+  tag?: number
+  bezeichnung?: string
+  /** Stückelung in Cent → Betrag in € */
+  muenzen: Record<string, number>
+  /** Schein in € → Anzahl */
+  scheine: Record<string, number>
+  /** Betrag ohne Stückelung (z. B. Scheck, bereits gezählt) */
+  pauschal?: number
+  notiz?: string
+  geloescht?: boolean
   geaendert: number
 }
 
@@ -181,4 +212,5 @@ export interface Datenstand {
   plan?: Plan
   protokoll?: ProtokollEintrag[]
   bezirksplan?: BezirksPlan
+  zaehlungen?: Zaehlung[]
 }
