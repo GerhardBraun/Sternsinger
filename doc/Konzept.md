@@ -135,3 +135,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **Bezirksfilter 31.12. (Benutzer):** Auswahl „alle Bezirke | Bezirk n · Ort (Mitglieder)“ in der Suchleiste der Planung; zeigt nur die Abschnitte dieses Bezirks über alle Tage (auch „Nicht einplanbar“ und „Abgesagt“ gefiltert), daneben die Abschnitte mit Besuchszahl; in der Sortierleiste sind die Abschnitte des Bezirks hervorgehoben, die übrigen gedimmt (Reihenfolge bleibt vollständig bedienbar).
 
 - **31.12.2026 – Mitteilung setzt Status:** Wird eine Besuchszeit mitgeteilt („✉ mitgeteilt“ in Familienkarte, Planung oder Tour), wird der Status zugleich auf „zugesagt“ gesetzt (mit Protokolleintrag). Das Löschen einer Mitteilung ändert den Status nicht.
+
+- **31.12.2026 – Verzeichnis nach wirksamem Bezirk:** Die Gruppierung im Verzeichnis (und die Bezirksspalte der Tabelle) folgt jetzt dem wirksamen Bezirk („Bezirk nur 2027“ > „Bezirk fest“ > Straßenverzeichnis), auch für abgesagte und gestrichene Familien. Die Gruppenüberschrift nennt den Stadtteil des Bezirks laut Straßenverzeichnis, sodass von Hand zugeordnete Familien unter derselben Überschrift stehen.

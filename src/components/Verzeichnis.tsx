@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState } from 'react'
 import type { StoreApi } from '../App'
 import {
   adresse,
@@ -13,7 +13,9 @@ import {
   strassenAnzeige,
   suchText,
   telefonAnzeige,
+  strassenIndex,
 } from '../logic'
+import { effektiverBezirk } from '../bezirksplan'
 import { STATUS_LABEL, type Haushalt, type Status } from '../types'
 import { geplantText, type Verplanung } from '../plan'
 import { mitteilungText, slotText } from '../mitteilung'
@@ -60,6 +62,16 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
     [strassen, ortsKuerzel],
   )
 
+  // Bezirk nach Hierarchie (2027 > fest > Straßenverzeichnis), damit von Hand zugeordnete Familien bei ihrem Bezirk stehen
+  const sIndex = useMemo(() => strassenIndex(strassen), [strassen])
+  const bezVon = useCallback((h: Haushalt) => effektiverBezirk(h, tMap.get(h.id), sIndex), [tMap, sIndex])
+  // Ortsname je Bezirk aus dem Straßenverzeichnis (für die Gruppenüberschrift)
+  const bezirkOrt = useMemo(() => {
+    const m = new Map<number, string>()
+    for (const st of strassen) if (st.bezirk && !m.has(st.bezirk)) m.set(st.bezirk, st.ortName)
+    return m
+  }, [strassen])
+
   const aktive = useMemo(() => haushalte.filter((h) => !h.geloescht), [haushalte])
 
   const liste = useMemo(() => {
@@ -73,8 +85,8 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
           !q ||
           suchText(`${h.name} ${h.vorname} ${strassenAnzeige(h.strasse, ortsKuerzel)} ${h.telefon}`).includes(q),
       )
-      .sort(haushaltVergleich)
-  }, [aktive, suche, ort, status, gestrichene, tMap, ortsKuerzel, neuId])
+      .sort((a, b) => (bezVon(a) ?? 999) - (bezVon(b) ?? 999) || haushaltVergleich(a, b))
+  }, [aktive, suche, ort, status, gestrichene, tMap, ortsKuerzel, neuId, bezVon])
 
   const tabelle = useMemo(() => {
     const wert = (h: Haushalt): string | number => {
@@ -271,7 +283,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                       <td onClick={umschalten}>{h.vorname}</td>
                       <td onClick={umschalten}>{adresse(h, ortsKuerzel)}</td>
                       <td onClick={umschalten} className="gedimmt">
-                        {h.ort} {api.ergebnis.bezirkVon.get(h.id) ?? h.bezirk ?? '–'}
+                        {h.ort} {bezVon(h) ?? '–'}
                       </td>
                       <td>{telefonAnzeige(h.telefon, api.store.aktion.vorwahl)}</td>
                       <td>
@@ -322,7 +334,8 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
           .filter((h) => h.id !== neuId)
           .map((h) => {
             const t = teilnahme(h.id)
-            const gruppe = `${orte.get(h.ort) ?? h.ort ?? '?'} · Bezirk ${api.ergebnis.bezirkVon.get(h.id) ?? h.bezirk ?? '–'}`
+            const bz = bezVon(h)
+            const gruppe = `${(bz && bezirkOrt.get(bz)) ?? orte.get(h.ort) ?? h.ort ?? '?'} · Bezirk ${bz ?? '–'}`
             const kopf = gruppe !== letzteGruppe
             letzteGruppe = gruppe
             const istOffen = offen === h.id
