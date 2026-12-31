@@ -184,6 +184,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
         ))}
       </datalist>
 
+      <div className="klebt">
       <div className="filter">
         <input
           className="suche"
@@ -229,6 +230,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
         {liste.length} angezeigt · {zaehlung.zugesagt} zugesagt · {zaehlung.offen} offen · {zaehlung.nicht_erreicht}{' '}
         nicht erreicht · {zaehlung.abgesagt} abgesagt
       </p>
+      </div>
 
       {neuer && (
         <div className="liste">

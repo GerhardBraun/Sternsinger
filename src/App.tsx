@@ -6,6 +6,7 @@ import { autoProtokoll } from './protokoll'
 import { berechnePlan, type PlanErgebnis } from './bezirksplan'
 import { strassenIndex } from './logic'
 import Begleitung from './components/Begleitung'
+import { useHoeheAlsVariable } from './hoehe'
 import Bezirksplanung from './components/Bezirksplanung'
 import Uebersicht from './components/Uebersicht'
 import Verzeichnis from './components/Verzeichnis'
@@ -73,6 +74,7 @@ export default function App() {
   const [store, setStore] = useState<Store | null>(null)
   // Spiegel des aktuellen Stands: schnelle Änderungen hintereinander dürfen sich nicht überschreiben
   const ref = useRef<Store | null>(null)
+  const kopfRef = useHoeheAlsVariable<HTMLElement>('--kopf-h')
 
   useEffect(() => {
     ;(async () => {
@@ -230,7 +232,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="kopf">
+      <header className="kopf" ref={kopfRef}>
         <span className="titel">★ Sternsinger {api.store.aktion.jahr}</span>
         <nav className="tabs">
           {TABS.map((t) => (

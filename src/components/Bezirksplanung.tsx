@@ -23,6 +23,7 @@ import MitteilungEingabe from './MitteilungEingabe'
 import { KontaktEditor, ZeitenEditor } from './Editoren'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
+import { useHoeheAlsVariable } from '../hoehe'
 import AbschnittFeld from './AbschnittFeld'
 
 const dauer = (min: number) => (min % 60 === 0 ? `${min / 60} h` : min > 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
@@ -70,6 +71,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     gleicherTag: boolean
   } | null>(null)
   const [feldStand, setFeldStand] = useState(0)
+  const werkzeugRef = useHoeheAlsVariable<HTMLDivElement>('--werkzeug-h')
 
   const hMap = useMemo(() => new Map(haushalte.map((h) => [h.id, h])), [haushalte])
   const tMap = useMemo(() => new Map(teilnahmen.map((t) => [t.haushaltId, t])), [teilnahmen])
@@ -479,7 +481,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           <option key={o} value={o} />
         ))}
       </datalist>
-      <div className="p-werkzeug">
+      <div className="p-werkzeug klebt" ref={werkzeugRef}>
         <div className="segment">
           <button className={tagFilter === 'alle' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter('alle')}>
             alle Tage

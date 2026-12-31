@@ -261,6 +261,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   let letzterAbschnitt = ''
   return (
     <div className="begleitung">
+      <div className="klebt tour-oben">
       <div className="tour-leiste">
         <div className="segment">
           {erg.tage.map((d) => (
@@ -296,8 +297,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
         stationen.length > 0 && <p className="tour-fertig">Alle Stationen des Tages erfasst. Bitte den Datenstand zum Laptop übertragen (⇄ Übertragung).</p>
       )}
 
-      <div className="tour-liste">
-        <div className="tl-zeile tl-kopfzeile">
+      <div className="tl-zeile tl-kopfzeile">
           <span>Plan</span>
           <span>vorauss.</span>
           <span>Name</span>
@@ -306,6 +306,8 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
           <span>mitgeteilt</span>
           <span />
         </div>
+      </div>
+      <div className="tour-liste">
         {stationen.map((s, i) => {
           const kopf = s.a.key !== letzterAbschnitt
           letzterAbschnitt = s.a.key
@@ -327,10 +329,11 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                 }}
               >
                 <span className="tl-plan" title="geplant">
-                  {uhrzeit(s.b.min)}
+                  <b>{uhrzeit(s.b.min)}</b>
                 </span>
-                <span className={`tl-zeit ${!bs && p - s.b.min > 10 ? 'warn' : ''}`} title={bs ? 'tatsächlich' : 'voraussichtlich'}>
-                  <b>{bs ? bs.zeit : uhrzeit(p)}</b>
+                <span className="tl-zeit" title={bs ? 'tatsächlich' : 'voraussichtlich'}>
+                  {bs ? <span className="tl-ist">{bs.zeit}</span> : uhrzeit(p)}
+                  {ausserhalb && <span className="warn"> ⚠ {p < fenster(s.t.mitgeteilt!)[0] ? 'früh' : 'spät'}</span>}
                 </span>
                 <span className="tl-name">{anzeigeName(s.h)}</span>
                 <span className="tl-adr">{adresse(s.h, ortsKuerzel)}</span>
@@ -349,7 +352,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                     : ''}
                 </span>
                 <span className="tl-status">
-                  {bs ? (bs.art === 'nicht_da' ? '✕' : `✓ ${vorzeichen(minuten(bs.zeit) - s.b.min)}`) : ausserhalb ? (p < fenster(s.t.mitgeteilt!)[0] ? '⚠ früh' : '⚠ spät') : ''}
+                  {bs ? (bs.art === 'nicht_da' ? '✕' : `✓ ${vorzeichen(minuten(bs.zeit) - s.b.min)}`) : ''}
                   {s.h.pausenstation && ' ☕'}
                   {s.h.tagesabschluss && ' 🍽'}
                 </span>

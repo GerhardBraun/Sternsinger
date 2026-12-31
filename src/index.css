@@ -1003,8 +1003,8 @@ button.klapp-text {
 }
 .bp-sortierleiste {
   position: sticky;
-  top: 0.3rem;
-  max-height: calc(100vh - 1rem);
+  top: calc(var(--kopf-h, 0px) + var(--werkzeug-h, 0px) + 0.3rem);
+  max-height: calc(100vh - var(--kopf-h, 0px) - var(--werkzeug-h, 0px) - 0.8rem);
   overflow-y: auto;
   background: var(--flaeche);
   border: 1px solid #333;
@@ -1226,7 +1226,7 @@ button.tk-nichtda {
 .tl-zeile {
   display: grid;
   /* Plan · voraussichtlich · Name · Anschrift · Telefon · mitgeteilt · Status */
-  grid-template-columns: 2.9rem 3.2rem minmax(0, 1.2fr) minmax(0, 1fr) 7.2rem 6.8rem 4.3rem;
+  grid-template-columns: 2.9rem 5.6rem minmax(0, 1.2fr) minmax(0, 1fr) 7.2rem 6.8rem 3.6rem;
   gap: 0.45rem;
   font-size: 14px;
   align-items: center;
@@ -1266,7 +1266,7 @@ button.tk-nichtda {
 }
 @media (max-width: 760px) {
   .tl-zeile {
-    grid-template-columns: 2.9rem 3.2rem minmax(0, 1fr) 4.3rem;
+    grid-template-columns: 2.9rem 5.6rem minmax(0, 1fr) 3.6rem;
     row-gap: 0.1rem;
   }
   .tl-zeile .tl-name {
@@ -1297,8 +1297,14 @@ button.tk-nichtda {
   padding-bottom: 0.15rem;
 }
 .tl-plan {
-  color: #999;
   font-variant-numeric: tabular-nums;
+}
+.tl-zeit {
+  color: var(--gedimmt);
+}
+.tl-zeit .tl-ist {
+  color: #7fd38f;
+  font-weight: 700;
 }
 .tl-tel a {
   color: #9cc4e8;
@@ -1323,4 +1329,28 @@ button.tk-nichtda {
 .tk-mitteilung {
   margin-top: 0.4rem;
   font-size: 14px;
+}
+/* oben stehen bleibende Leisten (unter der Kopfzeile der App) */
+.klebt {
+  position: sticky;
+  top: var(--kopf-h, 0px);
+  z-index: 8;
+  background: #121212;
+  padding-top: 0.3rem;
+  margin-top: -0.3rem;
+}
+.p-werkzeug.klebt {
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--linie);
+}
+.bp-abschnitt {
+  scroll-margin-top: calc(var(--kopf-h, 0px) + var(--werkzeug-h, 0px) + 0.4rem);
+}
+.tour-oben {
+  max-height: calc(100vh - var(--kopf-h, 0px));
+  overflow-y: auto;
+  border-bottom: 1px solid var(--linie);
+}
+.tour-oben .tour-naechste {
+  margin-bottom: 0.4rem;
 }
