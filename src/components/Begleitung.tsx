@@ -13,9 +13,10 @@ import {
   wochentag,
   zeitenKurz,
 } from '../logic'
-import { fenster, liegtImFenster, mitteilungText, viertel } from '../mitteilung'
+import { fenster, liegtImFenster, viertel } from '../mitteilung'
 import { minuten, uhrzeit } from '../plan'
 import type { Haushalt, Teilnahme } from '../types'
+import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
 
@@ -50,6 +51,8 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   const heuteTag = jetzt.getMonth() === 0 ? jetzt.getDate() : null
   const [tag, setTag] = useState<number>(() => erg.tage.find((d) => d.tag === heuteTag)?.tag ?? erg.tage[0]?.tag ?? 1)
   const [offen, setOffen] = useState<string | null>(null)
+  // voraussichtliche Zeit beim Öffnen einer Karte: Vorschlag für die neue Mitteilung (springt nicht mit der Uhr)
+  const [offenPrognose, setOffenPrognose] = useState<number | null>(null)
 
   const hMap = useMemo(() => new Map(haushalte.map((h) => [h.id, h])), [haushalte])
   const tMap = useMemo(() => new Map(teilnahmen.map((t) => [t.haushaltId, t])), [teilnahmen])
@@ -91,6 +94,48 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
     const p = stationen[i].b.min + verzug
     return istHeute && i === naechste ? Math.max(p, nun) : p
   }
+  // ---------------------------------------------------------------- Umstellen
+  const { bezirksplan: bp } = api.store
+  const reihenfolgeSetzen = (key: string, ids: string[]) =>
+    api.setBezirksPlan({ ...bp, reihenfolge: { ...bp.reihenfolge, [key]: ids } })
+  const idsVon = (a: Abschnitt) => a.besuche.map((x) => x.haushaltId)
+  const schieben = (i: number, r: -1 | 1) => {
+    const { a, h } = stationen[i]
+    const ids = idsVon(a)
+    const j = ids.indexOf(h.id)
+    const k = j + r
+    if (k < 0 || k >= ids.length) return
+    ;[ids[j], ids[k]] = [ids[k], ids[j]]
+    reihenfolgeSetzen(a.key, ids)
+  }
+  const ansEnde = (i: number) => {
+    const { a, h } = stationen[i]
+    reihenfolgeSetzen(a.key, [...idsVon(a).filter((x) => x !== h.id), h.id])
+  }
+  const vorziehenTitel = (i: number) =>
+    stationen[i].a.bez === stationen[naechste].a.bez
+      ? 'direkt vor die nächste Station setzen'
+      : `anderer Bezirk: den ganzen Abschnitt ${stationen[i].a.key} hinter den laufenden Abschnitt ${stationen[naechste].a.key} setzen`
+  const alsNaechstes = (i: number) => {
+    const s = stationen[i]
+    const n = stationen[naechste]
+    if (s.a.bez === n.a.bez) {
+      // gleicher Bezirk: in den Abschnitt der nächsten Station, direkt davor
+      const ids = idsVon(n.a).filter((x) => x !== s.h.id)
+      ids.splice(ids.indexOf(n.h.id), 0, s.h.id)
+      if (s.a.key !== n.a.key) {
+        const t = s.t
+        api.setTeilnahme({ ...t, fest: n.a.num > 0 ? { tag: n.a.tag, num: n.a.num, teil: true } : { tag: n.a.tag, num: 0 }, geaendert: Date.now() })
+      }
+      reihenfolgeSetzen(n.a.key, ids)
+    } else {
+      // anderer Bezirk: ganzen Abschnitt hinter den laufenden Abschnitt setzen
+      const keys = (tagPlan?.abschnitte ?? []).map((x) => x.key).filter((k) => k !== s.a.key)
+      keys.splice(keys.indexOf(n.a.key) + 1, 0, s.a.key)
+      api.setBezirksPlan({ ...bp, abschnittFolge: { ...(bp.abschnittFolge ?? {}), [tag]: keys } })
+    }
+  }
+
   const anzahlBesucht = stationen.filter((s) => erledigt(s) && s.t.besucht!.art !== 'nicht_da').length
   const anzahlNichtDa = stationen.filter((s) => erledigt(s) && s.t.besucht!.art === 'nicht_da').length
 
@@ -179,33 +224,28 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
             </a>
           )}
         </div>
-        {(gross || offen === h.id) && (
-          <div className="tk-spende">
-            <label>
-              <input
-                type="checkbox"
-                checked={!!t.spende?.quittung}
-                onChange={(e) => setT(t, { spende: { ...t.spende, quittung: e.target.checked } })}
-              />{' '}
-              Quittung erbeten
-            </label>
-            <label>
-              Betrag{' '}
-              <input
-                className="tk-betrag"
-                inputMode="decimal"
-                defaultValue={t.spende?.betrag ?? ''}
-                key={`${h.id}-${t.spende?.betrag ?? ''}`}
-                placeholder="€"
-                onBlur={(e) => {
-                  const v = e.target.value.trim().replace(',', '.')
-                  const betrag = v ? Number(v) : undefined
-                  if (v && !Number.isFinite(betrag)) return
-                  if (betrag !== t.spende?.betrag) setT(t, { spende: { ...t.spende, betrag } })
-                }}
-              />{' '}
-              €
-            </label>
+        {offen === h.id && !bs && (
+          <div className="tk-umstellen">
+            <span className="gedimmt">Reihenfolge:</span>
+            {naechste >= 0 && i !== naechste && (
+              <button className="klein" onClick={() => alsNaechstes(i)} title={vorziehenTitel(i)}>
+                ⏫ als Nächstes
+              </button>
+            )}
+            <button className="klein" onClick={() => schieben(i, -1)} title="einen Platz früher (im Abschnitt)">
+              ↑ früher
+            </button>
+            <button className="klein" onClick={() => schieben(i, 1)} title="einen Platz später (im Abschnitt)">
+              ↓ später
+            </button>
+            <button className="klein" onClick={() => ansEnde(i)} title="ans Ende des Abschnitts">
+              ⏬ ans Ende
+            </button>
+          </div>
+        )}
+        {offen === h.id && !bs && (
+          <div className="tk-mitteilung">
+            <MitteilungEingabe api={api} h={h} geplant={{ tag, min: offenPrognose ?? p }} />
           </div>
         )}
         {offen === h.id && (
@@ -214,7 +254,6 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
             <FamilienProtokoll api={api} haushaltId={h.id} />
           </details>
         )}
-        {m && offen === h.id && <div className="hinweis">zuletzt mitgeteilt: {mitteilungText(m)}</div>}
       </div>
     )
   }
@@ -258,6 +297,15 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
       )}
 
       <div className="tour-liste">
+        <div className="tl-zeile tl-kopfzeile">
+          <span>Plan</span>
+          <span>vorauss.</span>
+          <span>Name</span>
+          <span>Anschrift</span>
+          <span>Telefon</span>
+          <span>mitgeteilt</span>
+          <span />
+        </div>
         {stationen.map((s, i) => {
           const kopf = s.a.key !== letzterAbschnitt
           letzterAbschnitt = s.a.key
@@ -273,24 +321,35 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
               )}
               <div
                 className={`tl-zeile ${i === naechste ? 'naechste' : ''} ${bs ? (bs.art === 'nicht_da' ? 'nicht-da' : 'erledigt') : ''}`}
-                onClick={() => setOffen(offen === s.h.id ? null : s.h.id)}
+                onClick={() => {
+                  setOffen(offen === s.h.id ? null : s.h.id)
+                  setOffenPrognose(p)
+                }}
               >
-                <span className="tl-zeit">
-                  {bs ? (
-                    <b>{bs.zeit}</b>
-                  ) : verzug !== 0 ? (
-                    <>
-                      <b>{uhrzeit(p)}</b>
-                      <span className="gedimmt"> ({uhrzeit(s.b.min)})</span>
-                    </>
-                  ) : (
-                    <b>{uhrzeit(s.b.min)}</b>
-                  )}
+                <span className="tl-plan" title="geplant">
+                  {uhrzeit(s.b.min)}
+                </span>
+                <span className={`tl-zeit ${!bs && p - s.b.min > 10 ? 'warn' : ''}`} title={bs ? 'tatsächlich' : 'voraussichtlich'}>
+                  <b>{bs ? bs.zeit : uhrzeit(p)}</b>
                 </span>
                 <span className="tl-name">{anzeigeName(s.h)}</span>
                 <span className="tl-adr">{adresse(s.h, ortsKuerzel)}</span>
+                <span className="tl-tel" onClick={(e) => e.stopPropagation()}>
+                  {telefonNummern(s.h.mobil || s.h.telefon, aktion.vorwahl)
+                    .slice(0, 1)
+                    .map((n) => (
+                      <a key={n.link} href={n.link}>
+                        {n.anzeige}
+                      </a>
+                    ))}
+                </span>
+                <span className={`tl-mit ${ausserhalb ? 'warn' : 'gedimmt'}`} title="mitgeteilt">
+                  {s.t.mitgeteilt
+                    ? `✉ ${uhrzeit(fenster(s.t.mitgeteilt)[0])}–${uhrzeit(fenster(s.t.mitgeteilt)[1])}${s.t.mitgeteilt.tag !== tag ? ` (${TAG_LABEL(s.t.mitgeteilt.tag)})` : ''}`
+                    : ''}
+                </span>
                 <span className="tl-status">
-                  {bs ? (bs.art === 'nicht_da' ? '✕' : `✓ ${vorzeichen(minuten(bs.zeit) - s.b.min)}`) : ausserhalb ? '⚠ ✉' : ''}
+                  {bs ? (bs.art === 'nicht_da' ? '✕' : `✓ ${vorzeichen(minuten(bs.zeit) - s.b.min)}`) : ausserhalb ? (p < fenster(s.t.mitgeteilt!)[0] ? '⚠ früh' : '⚠ spät') : ''}
                   {s.h.pausenstation && ' ☕'}
                   {s.h.tagesabschluss && ' 🍽'}
                 </span>
@@ -303,8 +362,9 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
       </div>
       <p className="hinweis">
         „besucht“ und „niemand da“ speichern die jetzige Uhrzeit (korrigierbar). Verzug = letzte tatsächliche Besuchszeit gegenüber dem Plan;
-        die Zeiten der offenen Stationen werden entsprechend verschoben. ⚠ ✉ = voraussichtlich außerhalb der mitgeteilten Zeit – der WhatsApp-Knopf
-        bietet eine Nachricht mit der neuen Zeit an. Am Ende der Tour: ⇄ Übertragung → „Datenstand ausgeben“, am Laptop einlesen.
+        die Zeiten der offenen Stationen werden entsprechend verschoben. ⚠ früh / ⚠ spät = voraussichtlich außerhalb der mitgeteilten Zeit. In der
+        geöffneten Karte: neue Zeit mitteilen ([3][2][1] Zeit [1][2][3], vorbelegt mit der voraussichtlichen Zeit) oder umstellen (⏫ als Nächstes, ↑/↓,
+        ⏬ ans Ende – bei einem anderen Bezirk wird der ganze Abschnitt verschoben); die Zeiten werden sofort neu berechnet. Am Ende der Tour: ⇄ Übertragung → „Datenstand ausgeben“, am Laptop einlesen.
       </p>
     </div>
   )

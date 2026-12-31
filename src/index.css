@@ -1225,8 +1225,10 @@ button.tk-nichtda {
 }
 .tl-zeile {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1.2fr) minmax(0, 1fr) 4.5rem;
-  gap: 0.5rem;
+  /* Plan · voraussichtlich · Name · Anschrift · Telefon · mitgeteilt · Status */
+  grid-template-columns: 2.9rem 3.2rem minmax(0, 1.2fr) minmax(0, 1fr) 7.2rem 6.8rem 4.3rem;
+  gap: 0.45rem;
+  font-size: 14px;
   align-items: center;
   padding: 0.45rem 0.3rem;
   border-bottom: 1px solid #242424;
@@ -1262,12 +1264,63 @@ button.tk-nichtda {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .tl-zeile {
-    grid-template-columns: 5.2rem 1fr 3.5rem;
+    grid-template-columns: 2.9rem 3.2rem minmax(0, 1fr) 4.3rem;
+    row-gap: 0.1rem;
+  }
+  .tl-zeile .tl-name {
+    grid-column: 3;
+  }
+  .tl-zeile .tl-status {
+    grid-column: 4;
+    grid-row: 1;
   }
   .tl-zeile .tl-adr {
-    grid-column: 2 / 4;
-    grid-row: 2;
+    grid-column: 3 / 5;
   }
+  .tl-zeile .tl-tel {
+    grid-column: 1 / 3;
+  }
+  .tl-zeile .tl-mit {
+    grid-column: 3 / 5;
+  }
+  .tl-kopfzeile {
+    display: none;
+  }
+}
+.tl-kopfzeile {
+  cursor: default;
+  font-size: 11px;
+  color: #888;
+  padding-top: 0;
+  padding-bottom: 0.15rem;
+}
+.tl-plan {
+  color: #999;
+  font-variant-numeric: tabular-nums;
+}
+.tl-tel a {
+  color: #9cc4e8;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.tl-mit {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.tk-umstellen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+.tk-umstellen button {
+  min-height: 2.3rem;
+  font-size: 14px;
+}
+.tk-mitteilung {
+  margin-top: 0.4rem;
+  font-size: 14px;
 }
