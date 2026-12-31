@@ -43,7 +43,7 @@ export default function MitteilungEingabe({
 
   const mitteilen = () => {
     if (!entwurf) return
-    api.setTeilnahme({ ...t, mitgeteilt: { ...entwurf, erfasst: Date.now() }, geaendert: Date.now() })
+    api.setTeilnahme({ ...t, mitgeteilt: { ...entwurf, erfasst: Date.now() }, status: 'zugesagt', geaendert: Date.now() })
   }
 
   const knopf = (seite: 'vor' | 'nach', n: number) => {
