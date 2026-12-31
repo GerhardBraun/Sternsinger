@@ -74,8 +74,6 @@ export interface Teilnahme {
   notiz: string
   /** zuletzt mitgeteilte Besuchszeit, z. B. 1.1. 14:40 ± 2 Viertelstunden (Verlauf im Protokoll) */
   mitgeteilt?: Mitteilung
-  /** erfasst-Zeitpunkt der Mitteilung, die schon als Ankerzeit in den Plan übernommen ist */
-  mitteilungUebernommen?: number
   /** feste Zuordnung zu einem Bezirk nur für dieses Jahr (Stufe 1, „Bezirk(Jahr)“) */
   bezirk?: number | null
   /** „hier einordnen“: fester Abschnitt TAG.NUM; NUM > 0 (Teilabschnitt) gilt nur mit teil = true */

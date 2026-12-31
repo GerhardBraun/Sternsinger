@@ -89,36 +89,22 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   const erledigt = (s: Station) => !!s.t.besucht && s.t.besucht.tag === tag
   const naechste = stationen.findIndex((s) => !erledigt(s))
 
-  // Voraussichtliche Zeiten als Kette ab der letzten erfassten Station: jede Station frühestens nach der vorigen
-  // plus deren Dauer. Bei Verspätung nie vor ihrer Planzeit (Lücken und Ankerzeiten fangen sie auf); bei Vorsprung
-  // um den Vorsprung früher. So zählt eine unterwegs neu mitgeteilte Zeit (= neue Planzeit) den Verzug nicht doppelt.
-  const istHeute = heuteTag === tag
-  const nun = sim ? simZeit : jetztMinuten(jetzt)
-  const dauer = (s: Station) => s.b.slots * 10
-  const prognosen: number[] = stationen.map((s) => s.b.min)
-  if (naechste >= 0) {
-    let vorher = -Infinity
-    let vorsprung = 0
-    for (let i = naechste - 1; i >= 0; i--) {
-      const bs = stationen[i].t.besucht
-      if (bs && bs.tag === tag) {
-        vorher = minuten(bs.zeit) + dauer(stationen[i])
-        vorsprung = Math.min(0, minuten(bs.zeit) - stationen[i].b.min)
-        break
-      }
-    }
-    for (let i = naechste; i < stationen.length; i++) {
-      const s = stationen[i]
-      const e = erledigt(s)
-        ? minuten(s.t.besucht!.zeit)
-        : Math.max(vorher, s.b.min + vorsprung, istHeute && i === naechste ? nun : -Infinity)
-      prognosen[i] = e
-      vorher = e + dauer(s)
+  // Verzug: letzte tatsächliche Besuchszeit gegenüber dem Plan; heute zusätzlich: die nächste Station ist überfällig
+  let verzug = 0
+  for (let i = stationen.length - 1; i >= 0; i--) {
+    const bs = stationen[i].t.besucht
+    if (bs && bs.tag === tag && bs.art !== 'nicht_da') {
+      verzug = minuten(bs.zeit) - stationen[i].b.min
+      break
     }
   }
-  const prognose = (i: number) => prognosen[i]
-  const vergleichsZeiten = new Map(stationen.map((s, i) => [s.h.id, prognosen[i]]))
-  const verzug = naechste >= 0 ? prognosen[naechste] - stationen[naechste].b.min : 0
+  const istHeute = heuteTag === tag
+  const nun = sim ? simZeit : jetztMinuten(jetzt)
+  if (istHeute && naechste >= 0) verzug = Math.max(verzug, nun - stationen[naechste].b.min)
+  const prognose = (i: number) => {
+    const p = stationen[i].b.min + verzug
+    return istHeute && i === naechste ? Math.max(p, nun) : p
+  }
   // ---------------------------------------------------------------- Umstellen
   const { bezirksplan: bp } = api.store
   const reihenfolgeSetzen = (key: string, ids: string[]) =>
@@ -190,10 +176,10 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
           <div className="tk-zeiten">
             <div>
               Plan <b>{uhrzeit(b.min)}</b>
-              {!bs && p !== b.min && (
+              {!bs && verzug !== 0 && (
                 <>
                   {' '}
-                  → <b className={p > b.min ? 'warn' : ''}>{uhrzeit(p)}</b>
+                  → <b className={verzug > 0 ? 'warn' : ''}>{uhrzeit(p)}</b>
                 </>
               )}
             </div>
@@ -272,7 +258,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
         )}
         {offen === h.id && !bs && (
           <div className="tk-mitteilung">
-            <MitteilungEingabe api={api} h={h} geplant={{ tag, min: offenPrognose ?? p }} vergleich={vergleichsZeiten} />
+            <MitteilungEingabe api={api} h={h} geplant={{ tag, min: offenPrognose ?? p }} />
           </div>
         )}
         {offen === h.id && (
