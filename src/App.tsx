@@ -7,6 +7,7 @@ import { berechnePlan, type PlanErgebnis } from './bezirksplan'
 import { strassenIndex } from './logic'
 import Begleitung from './components/Begleitung'
 import { useHoeheAlsVariable } from './hoehe'
+import { mitteilungAlsPlan, mitteilungOffen } from './mitteilungPlan'
 import Bezirksplanung from './components/Bezirksplanung'
 import Uebersicht from './components/Uebersicht'
 import Verzeichnis from './components/Verzeichnis'
@@ -230,7 +231,34 @@ export default function App() {
   // Ankerzeiten halten ihren Tag fest (Benutzerentscheidung 30.12.): Ankerzeiten ohne feste Zuordnung
   // – aus älteren Ständen oder eingelesenen Dateien – werden in ihrem jetzigen Abschnitt fest eingeordnet
   useEffect(() => {
-    if (!ergebnis) return
+    if (!ergebnis || !ref.current) return
+    // Mitteilungen, die noch nicht als geplante Zeit übernommen sind (ältere Stände, eingelesene Dateien)
+    const offeneMitteilungen = ref.current.teilnahmen.filter((t) => mitteilungOffen(t))
+    if (offeneMitteilungen.length) {
+      const jetzt = Date.now()
+      let bp = ref.current.bezirksplan
+      const neuT = new Map<string, Teilnahme>()
+      for (const t of offeneMitteilungen) {
+        if (mitteilungOffen(t) === 'nur-merken') {
+          neuT.set(t.haushaltId, { ...t, mitteilungUebernommen: t.mitgeteilt!.erfasst })
+          continue
+        }
+        const r = mitteilungAlsPlan(t, t.mitgeteilt!, ergebnis, bp)
+        neuT.set(t.haushaltId, { ...r.t, geaendert: jetzt })
+        if (r.bp) bp = r.bp
+      }
+      const bpNeu = bp === ref.current.bezirksplan ? bp : { ...bp, geaendert: jetzt }
+      const neu = aendern((s) => ({
+        ...s,
+        teilnahmen: s.teilnahmen.map((t) => neuT.get(t.haushaltId) ?? t),
+        bezirksplan: bpNeu,
+      }))
+      if (neu) {
+        void saveTeilnahmen(neu.aktion.jahr, neu.teilnahmen)
+        void saveBezirksPlan(neu.bezirksplan)
+      }
+      return
+    }
     const ohneTag = (t: Teilnahme) => !!t.anker && !t.fest && ergebnis.zuordnung.has(t.haushaltId)
     if (!ref.current?.teilnahmen.some(ohneTag)) return
     const jetzt = Date.now()

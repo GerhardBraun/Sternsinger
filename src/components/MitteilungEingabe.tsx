@@ -4,6 +4,7 @@ import { leereTeilnahme, TAG_LABEL, telefonVoll, waNummer, whatsappLink } from '
 import ZeitFeld from './ZeitFeld'
 import { fenster, mitteilungText, nachrichtText, slotsVorNach, zeitstempel } from '../mitteilung'
 import { uhrzeit } from '../plan'
+import { mitteilungAlsPlan } from '../mitteilungPlan'
 import type { Haushalt, Mitteilung } from '../types'
 
 /**
@@ -14,11 +15,14 @@ export default function MitteilungEingabe({
   api,
   h,
   geplant,
+  vergleich,
 }: {
   api: StoreApi
   h: Haushalt
   /** geplante Zeit (Tag + Minuten), falls eingeplant */
   geplant?: { tag: number; min: number }
+  /** Vergleichszeiten für das Einsortieren (Tour: voraussichtliche Zeiten) */
+  vergleich?: Map<string, number>
 }) {
   const { aktion } = api.store
   const t = api.store.teilnahmen.find((x) => x.haushaltId === h.id) ?? leereTeilnahme(h.id)
@@ -43,7 +47,12 @@ export default function MitteilungEingabe({
 
   const mitteilen = () => {
     if (!entwurf) return
-    api.setTeilnahme({ ...t, mitgeteilt: { ...entwurf, erfasst: Date.now() }, geaendert: Date.now() })
+    // die mitgeteilte Zeit wird zur geplanten Zeit (Ankerzeit) und sortiert den Besuch ein
+    const jetzt = Date.now()
+    const m = { ...entwurf, erfasst: jetzt }
+    const r = mitteilungAlsPlan({ ...t, mitgeteilt: m }, m, api.ergebnis, api.store.bezirksplan, vergleich)
+    api.setTeilnahme({ ...r.t, geaendert: jetzt })
+    if (r.bp) api.setBezirksPlan(r.bp)
   }
 
   const knopf = (seite: 'vor' | 'nach', n: number) => {
