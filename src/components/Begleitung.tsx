@@ -16,6 +16,7 @@ import {
 import { fenster, liegtImFenster, viertel } from '../mitteilung'
 import { minuten, uhrzeit } from '../plan'
 import type { Haushalt, Teilnahme } from '../types'
+import { ZeitenEditor } from './Editoren'
 import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
@@ -48,8 +49,18 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
     const iv = window.setInterval(() => setJetzt(new Date()), 30_000)
     return () => window.clearInterval(iv)
   }, [])
-  const heuteTag = jetzt.getMonth() === 0 ? jetzt.getDate() : null
-  const [tag, setTag] = useState<number>(() => erg.tage.find((d) => d.tag === heuteTag)?.tag ?? erg.tage[0]?.tag ?? 1)
+  const echterTag = jetzt.getMonth() === 0 ? jetzt.getDate() : null
+  const [tag, setTag] = useState<number>(() => erg.tage.find((d) => d.tag === echterTag)?.tag ?? erg.tage[0]?.tag ?? 1)
+  // Simulation: der gewählte Tag gilt als „heute“, die Uhrzeit wird von Hand vorgegeben (Minuten)
+  const sim = api.simulation !== null
+  const tagesbeginn = minuten(aktion.tage.find((d) => d.tag === tag)?.start ?? '10:00')
+  const [simZeit, setSimZeitState] = useState<number>(() => Number(localStorage.getItem('sternsinger.simzeit')) || tagesbeginn)
+  const setSimZeit = (m: number) => {
+    const v = Math.max(0, m)
+    setSimZeitState(v)
+    localStorage.setItem('sternsinger.simzeit', String(v))
+  }
+  const heuteTag = sim ? tag : echterTag
   const [offen, setOffen] = useState<string | null>(null)
   // voraussichtliche Zeit beim Öffnen einer Karte: Vorschlag für die neue Mitteilung (springt nicht mit der Uhr)
   const [offenPrognose, setOffenPrognose] = useState<number | null>(null)
@@ -88,7 +99,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
     }
   }
   const istHeute = heuteTag === tag
-  const nun = jetztMinuten(jetzt)
+  const nun = sim ? simZeit : jetztMinuten(jetzt)
   if (istHeute && naechste >= 0) verzug = Math.max(verzug, nun - stationen[naechste].b.min)
   const prognose = (i: number) => {
     const p = stationen[i].b.min + verzug
@@ -139,8 +150,10 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   const anzahlBesucht = stationen.filter((s) => erledigt(s) && s.t.besucht!.art !== 'nicht_da').length
   const anzahlNichtDa = stationen.filter((s) => erledigt(s) && s.t.besucht!.art === 'nicht_da').length
 
+  // Besuchszeit im 5-Minuten-Raster (genügt und ist übersichtlicher)
+  const fuenf = (m: number) => Math.round(m / 5) * 5
   const erfassen = (s: Station, art: 'besucht' | 'nicht_da') =>
-    setT(s.t, { besucht: { tag, zeit: uhrzeit(jetztMinuten(new Date())), erfasst: Date.now(), art } })
+    setT(s.t, { besucht: { tag, zeit: uhrzeit(fuenf(sim ? simZeit : jetztMinuten(new Date()))), erfasst: Date.now(), art } })
 
   const karte = (i: number, gross: boolean) => {
     const s = stationen[i]
@@ -154,8 +167,8 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
     return (
       <div className={`tour-karte ${gross ? 'gross' : ''}`} onClick={(e) => e.stopPropagation()}>
         <div className="tk-kopf">
-          <div>
-            <div className="tk-name">{anzeigeName(h)}</div>
+          <div className="tk-nameadr">
+            <span className="tk-name">{anzeigeName(h)}</span>
             <a className="tk-adr" href={kartenLink(h)} target="_blank" rel="noreferrer" title="in der Karten-App öffnen">
               📍 {adresse(h, ortsKuerzel)}
             </a>
@@ -194,7 +207,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                 <ZeitFeld
                   wert={bs.zeit}
                   titel="Uhrzeit korrigieren (Kürzel: 42 = 14:20)"
-                  onSpeichern={(r) => r && setT(t, { besucht: { ...bs, zeit: r.zeit, erfasst: Date.now() } })}
+                  onSpeichern={(r) => r && setT(t, { besucht: { ...bs, zeit: uhrzeit(fuenf(minuten(r.zeit))), erfasst: Date.now() } })}
                 />
               </span>
               <button className="klein" onClick={() => window.confirm(`Erfassung bei ${anzeigeName(h)} zurücknehmen?`) && setT(t, { besucht: undefined })}>
@@ -204,7 +217,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
           ) : (
             <>
               <button className="tk-besucht" onClick={() => erfassen(s, 'besucht')}>
-                ✓ besucht {uhrzeit(nun)}
+                ✓ besucht {uhrzeit(fuenf(nun))}
               </button>
               <button className="tk-nichtda" onClick={() => erfassen(s, 'nicht_da')}>
                 ✕ niemand da
@@ -250,6 +263,12 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
         )}
         {offen === h.id && (
           <details className="tk-protokoll">
+            <summary>Wunsch- und Ausschlusszeiten {zeitenKurz(t) && `(${zeitenKurz(t)})`}</summary>
+            <ZeitenEditor api={api} h={h} t={t} />
+          </details>
+        )}
+        {offen === h.id && (
+          <details className="tk-protokoll">
             <summary>Notiz / Protokoll</summary>
             <FamilienProtokoll api={api} haushaltId={h.id} />
           </details>
@@ -279,11 +298,45 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
               · Verzug <b className={verzug > 10 ? 'warn' : ''}>{vorzeichen(verzug)} min</b>
             </>
           )}
-          {istHeute && <span className="gedimmt"> · jetzt {uhrzeit(nun)}</span>}
+          {istHeute && !sim && <span className="gedimmt"> · jetzt {uhrzeit(nun)}</span>}
         </span>
-        <button className="mini" onClick={onDaten} title="Datenstand verschlüsselt übertragen (Registerkarte Daten)">
-          ⇄ Übertragung
-        </button>
+        {sim ? (
+          <span className="sim-uhr" title="simulierte Uhrzeit (Kürzel: 42 = 14:20)">
+            Sim-Zeit{' '}
+            <button className="mini" onClick={() => setSimZeit(simZeit - 5)}>
+              −5
+            </button>
+            <ZeitFeld key={simZeit} wert={uhrzeit(simZeit)} onSpeichern={(r) => {
+                if (!r) return
+                if (r.tag && erg.tage.some((d) => d.tag === r.tag)) setTag(r.tag)
+                setSimZeit(minuten(r.zeit))
+              }}
+            />
+            <button className="mini" onClick={() => setSimZeit(simZeit + 5)}>
+              +5
+            </button>
+            <button className="mini" title="Tagesbeginn" onClick={() => setSimZeit(tagesbeginn)}>
+              ⟲
+            </button>
+          </span>
+        ) : (
+          <button
+            className="mini"
+            title="Simulation: Planungs- und Protokollstand sichern, Tour mit simulierter Uhrzeit durchspielen, beim Beenden alles zurücksetzen"
+            onClick={() => {
+              if (!window.confirm('Simulation starten? Der jetzige Planungs- und Protokollstand wird gesichert und beim Beenden wiederhergestellt.')) return
+              setSimZeit(tagesbeginn)
+              void api.simStarten()
+            }}
+          >
+            ▶ Simulation
+          </button>
+        )}
+        {!sim && (
+          <button className="mini" onClick={onDaten} title="Datenstand verschlüsselt übertragen (Registerkarte Daten)">
+            ⇄ Übertragung
+          </button>
+        )}
       </div>
 
       {naechste >= 0 ? (

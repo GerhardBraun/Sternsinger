@@ -157,6 +157,16 @@ export default function Daten({ api }: { api: StoreApi }) {
         </table>
       </section>
 
+      {api.simulation ? (
+        <section>
+          <h2>Simulation läuft</h2>
+          <p className="hinweis warn">
+            Während der Simulation sind Übertragung, Excel-Import und Löschen gesperrt, damit kein simulierter Stand auf ein anderes Gerät gelangt.
+            Beenden Sie die Simulation oben in der Kopfzeile; danach ist der Stand von vor der Simulation wiederhergestellt.
+          </p>
+        </section>
+      ) : (
+        <>
       <section>
         <h2>Übertragung Laptop ↔ iPad/Handy · Sicherung</h2>
         <p className={gesichert && Date.now() - gesichert < 3 * 3600e3 ? 'hinweis' : 'hinweis warn'}>
@@ -265,6 +275,8 @@ export default function Daten({ api }: { api: StoreApi }) {
           alle Daten auf diesem Gerät löschen
         </button>
       </section>
+        </>
+      )}
     </div>
   )
 }

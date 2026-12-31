@@ -79,3 +79,20 @@ export async function saveBezirksPlan(p: BezirksPlan): Promise<void> {
 export async function allesLoeschen(jahr: number): Promise<void> {
   await Promise.all([del(K_AKTION), del(K_STRASSEN), del(K_HAUSHALTE), del(teilnahmenKey(jahr)), del(planKey(jahr)), del(protokollKey(jahr)), del(bezirksplanKey(jahr))])
 }
+
+// ---------------------------------------------------------------- Simulation
+const K_SIMULATION = 'simulation'
+/** Sicherung des Datenstands vor einer Simulation (wird beim Beenden zurückgespielt) */
+export interface SimulationsSicherung<S> {
+  start: number
+  stand: S
+}
+export async function loadSimulation<S>(): Promise<SimulationsSicherung<S> | undefined> {
+  return get(K_SIMULATION)
+}
+export async function saveSimulation<S>(s: SimulationsSicherung<S>): Promise<void> {
+  await set(K_SIMULATION, s)
+}
+export async function delSimulation(): Promise<void> {
+  await del(K_SIMULATION)
+}

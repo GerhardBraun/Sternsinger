@@ -27,6 +27,9 @@ import {
   saveProtokoll,
   saveStrassen,
   saveTeilnahmen,
+  delSimulation,
+  loadSimulation,
+  saveSimulation,
 } from './storage'
 import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme } from './types'
 
@@ -62,6 +65,10 @@ export interface StoreApi {
   setPlan: (p: Plan) => void
   setProtokoll: (e: ProtokollEintrag) => void
   ersetzen: (s: Store) => Promise<void>
+  /** Beginn einer laufenden Simulation (ms) oder null */
+  simulation: number | null
+  simStarten: () => Promise<void>
+  simBeenden: () => Promise<void>
 }
 
 export default function App() {
@@ -72,6 +79,7 @@ export default function App() {
     localStorage.setItem('sternsinger.tab', t)
   }, [])
   const [store, setStore] = useState<Store | null>(null)
+  const [simulation, setSimulation] = useState<number | null>(null)
   // Spiegel des aktuellen Stands: schnelle Änderungen hintereinander dürfen sich nicht überschreiben
   const ref = useRef<Store | null>(null)
   const kopfRef = useHoeheAlsVariable<HTMLElement>('--kopf-h')
@@ -88,6 +96,8 @@ export default function App() {
         loadBezirksPlan(aktion.jahr),
       ])
       const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan }
+      const sim = await loadSimulation<Store>()
+      if (sim) setSimulation(sim.start)
       // Browser bitten, die Daten nicht bei Speicherknappheit zu löschen
       void navigator.storage?.persist?.()
       ref.current = s
@@ -188,6 +198,21 @@ export default function App() {
     setStore(s)
   }, [])
 
+  // Simulation: Datenstand sichern; beim Beenden wird er vollständig zurückgespielt
+  const simStarten = useCallback(async () => {
+    if (!ref.current) return
+    const start = Date.now()
+    await saveSimulation<Store>({ start, stand: structuredClone(ref.current) })
+    setSimulation(start)
+  }, [])
+  const simBeenden = useCallback(async () => {
+    const sim = await loadSimulation<Store>()
+    if (sim) await ersetzen(sim.stand)
+    await delSimulation()
+    localStorage.removeItem('sternsinger.simzeit')
+    setSimulation(null)
+  }, [ersetzen])
+
   const ergebnis = useMemo(
     () =>
       store
@@ -223,9 +248,22 @@ export default function App() {
   const api = useMemo<StoreApi | null>(
     () =>
       store && ergebnis
-        ? { store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, ersetzen }
+        ? {
+            store,
+            ergebnis,
+            setHaushalt,
+            setTeilnahme,
+            setAktion,
+            setPlan,
+            setBezirksPlan,
+            setProtokoll,
+            ersetzen,
+            simulation,
+            simStarten,
+            simBeenden,
+          }
         : null,
-    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, ersetzen],
+    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, ersetzen, simulation, simStarten, simBeenden],
   )
 
   if (!api) return <div className="loading">Lade …</div>
@@ -234,6 +272,20 @@ export default function App() {
     <div className="app">
       <header className="kopf" ref={kopfRef}>
         <span className="titel">★ Sternsinger {api.store.aktion.jahr}</span>
+        {api.simulation && (
+          <span className="sim-banner" title="Alle Änderungen seit Beginn der Simulation werden beim Beenden verworfen.">
+            SIMULATION seit {new Date(api.simulation).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}{' '}
+            <button
+              className="mini"
+              onClick={() =>
+                window.confirm('Simulation beenden? Der Planungs- und Protokollstand von vor der Simulation wird wiederhergestellt.') &&
+                void api.simBeenden()
+              }
+            >
+              beenden
+            </button>
+          </span>
+        )}
         <nav className="tabs">
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'tab aktiv' : 'tab'} onClick={() => setTab(t.id)}>

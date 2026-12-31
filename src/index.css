@@ -1354,3 +1354,45 @@ button.tk-nichtda {
 .tour-oben .tour-naechste {
   margin-bottom: 0.4rem;
 }
+.tk-nameadr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.8rem;
+  min-width: 0;
+}
+.tour-karte.gross .tk-name {
+  font-size: 1.25em;
+}
+.tour-karte {
+  padding: 0.15rem 0.2rem 0.3rem;
+}
+.tk-merkmale {
+  margin: 0.15rem 0 0.25rem;
+}
+.sim-banner {
+  background: #6a2fa0;
+  color: #fff;
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+  font-weight: 700;
+  font-size: 12px;
+}
+.sim-uhr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #3b1f57;
+  border: 1px solid #6a2fa0;
+  border-radius: 6px;
+  padding: 0.1rem 0.4rem;
+}
+.sim-uhr .zeitfeld {
+  font-size: 14px;
+  width: 3.8rem;
+}
+.sim-uhr button.mini {
+  min-height: 2rem;
+  min-width: 2.2rem;
+  font-size: 13px;
+}
