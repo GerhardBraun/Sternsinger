@@ -1597,3 +1597,50 @@ input.datum-feld.abgeleitet {
     min-height: 2rem;
   }
 }
+.bank-zweck {
+  font-size: 11px;
+  max-width: 28rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+td.bank-zweck {
+  max-width: 24rem;
+}
+input.familie-feld {
+  width: 17rem;
+  font-size: 12px;
+  padding: 0.1rem 0.3rem;
+}
+input.familie-feld.auto {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+input.familie-feld.ungueltig {
+  border-color: var(--st-abgesagt);
+}
+.bank-vorschlaege {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin-top: 0.15rem;
+}
+.bank-tabelle tr.ausgeschlossen td {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.bank-tabelle tr.ausgeschlossen td:last-child {
+  opacity: 1;
+  text-decoration: none;
+}
+.bank-tabelle td {
+  vertical-align: top;
+}
+label.knopf.mini {
+  font-size: 12px;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+.bank-vorschau {
+  margin: 0.5rem 0;
+}

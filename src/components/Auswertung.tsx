@@ -13,6 +13,7 @@ import {
   quittungSetzen,
   quittungsCsv,
   quittungsListe,
+  quittungsZeilen,
   quittungStand,
   SCHEINE,
   scheinSumme,
@@ -21,17 +22,20 @@ import {
   ZAEHL_ART_LABEL,
   zaehlSumme,
   zaehlTitel,
+  type QZeile,
   type SpendenZeile,
 } from '../auswertung'
 import { adresse, anzeigeName, leereTeilnahme, neueId, ortsNamen, strassenAnzeige, suchText, wochentag } from '../logic'
-import type { ZaehlArt, Zaehlung } from '../types'
+import type { Buchung, ZaehlArt, Zaehlung } from '../types'
+import { bankDateiLesen, buchungenCsv, kandidaten, STICHWORT, uebernehmen, type BankDatei } from '../bankimport'
 import BetragFeld from './BetragFeld'
 import SpendeEditor from './SpendeEditor'
 
-type Ansicht = 'zaehlung' | 'spenden' | 'quittungen' | 'ergebnis'
+type Ansicht = 'zaehlung' | 'spenden' | 'bank' | 'quittungen' | 'ergebnis'
 const ANSICHTEN: { id: Ansicht; label: string }[] = [
   { id: 'zaehlung', label: 'Zählhilfe' },
   { id: 'spenden', label: 'Spenden' },
+  { id: 'bank', label: 'Bank' },
   { id: 'quittungen', label: 'Quittungsliste' },
   { id: 'ergebnis', label: 'Ergebnis' },
 ]
@@ -68,6 +72,7 @@ export default function Auswertung({ api }: { api: StoreApi }) {
       </div>
       {ansicht === 'zaehlung' && <Zaehlhilfe api={api} />}
       {ansicht === 'spenden' && <Spenden api={api} />}
+      {ansicht === 'bank' && <Bank api={api} />}
       {ansicht === 'quittungen' && <Quittungen api={api} />}
       {ansicht === 'ergebnis' && <ErgebnisAnsicht api={api} />}
     </div>
@@ -372,44 +377,44 @@ function Spenden({ api }: { api: StoreApi }) {
 /* ---------------- Quittungsliste ---------------- */
 
 function Quittungen({ api }: { api: StoreApi }) {
-  const { aktion, haushalte, teilnahmen } = api.store
+  const { aktion, haushalte, teilnahmen, buchungen } = api.store
   const anschrift = useAnschrift(api)
   const gruppen = useMemo(
-    () => quittungsListe(spendenZeilen(haushalte, teilnahmen, aktion.jahr)),
-    [haushalte, teilnahmen, aktion.jahr],
+    () => quittungsListe(quittungsZeilen(spendenZeilen(haushalte, teilnahmen, aktion.jahr), buchungen, haushalte)),
+    [haushalte, teilnahmen, buchungen, aktion.jahr],
   )
-  const zeile = (z: SpendenZeile, klein: boolean) => {
-    const s = z.t.spende!
-    const q = quittungStand(s)
-    return (
-      <tr key={z.h.id} className={klein ? 'klein' : ''}>
-        <td>{anzeigeName(z.h)}</td>
-        <td className="gedimmt">{anschrift.zeile(z.h)}</td>
-        <td className="betrag">{z.betrag !== undefined ? euro(z.betrag) : <span className="warn">Betrag fehlt</span>}</td>
-        <td className="gedimmt">{s.art === 'ueberweisung' ? 'Überweisung' : 'bar'}</td>
-        <td>
-          <button
-            className={`mini quittung-${q}`}
-            title={q === 'ausgestellt' ? 'als „noch nicht ausgestellt“ markieren' : 'als ausgestellt markieren'}
-            onClick={() => spendeSetzen(api, z.t, quittungSetzen(s, q === 'ausgestellt' ? 'offen' : 'ausgestellt'))}
-          >
-            {q === 'ausgestellt' ? '✓ ausgestellt' : '○ noch nicht'}
-          </button>
-        </td>
-      </tr>
-    )
+  const umschalten = (z: QZeile) => {
+    const ausstellen = z.stand !== 'ausgestellt'
+    if (z.t?.spende) spendeSetzen(api, z.t, quittungSetzen(z.t.spende, ausstellen ? 'ausgestellt' : 'offen'))
+    else if (z.b) api.setBuchungen([{ ...z.b, ausgestellt: ausstellen ? Date.now() : undefined, geaendert: Date.now() }])
   }
-  const anzahl = gruppen.reduce((s, g) => s + g.gross.length + g.klein.length, 0)
+  const zeile = (z: QZeile, klein: boolean) => (
+    <tr key={z.key} className={klein ? 'klein' : ''}>
+      <td>{z.name}</td>
+      <td className="gedimmt">{z.h ? anschrift.zeile(z.h) : <span className="warn">Anschrift fehlt – Familie in „Bank“ zuordnen</span>}</td>
+      <td className="betrag">{z.betrag !== undefined ? euro(z.betrag) : <span className="warn">Betrag fehlt</span>}</td>
+      <td className="gedimmt">{z.art === 'ueberweisung' ? (z.quelle === 'bank' ? 'Überweisung (Konto)' : 'Überweisung') : 'bar'}</td>
+      <td>
+        <button
+          className={`mini quittung-${z.stand}`}
+          title={z.stand === 'ausgestellt' ? 'als „noch nicht ausgestellt“ markieren' : 'als ausgestellt markieren'}
+          onClick={() => umschalten(z)}
+        >
+          {z.stand === 'ausgestellt' ? '✓ ausgestellt' : '○ noch nicht'}
+        </button>
+      </td>
+    </tr>
+  )
+  const alle = gruppen.flatMap((g) => [...g.gross, ...g.klein])
   return (
     <div>
       <div className="filter">
         <span className="zaehlung">
-          {anzahl} Quittungsbitten · davon ausgestellt{' '}
-          {gruppen.reduce((s, g) => s + [...g.gross, ...g.klein].filter((z) => z.t.spende?.ausgestellt).length, 0)}
+          {alle.length} Quittungsbitten · davon ausgestellt {alle.filter((z) => z.stand === 'ausgestellt').length}
         </span>
         <button
           className="mini"
-          disabled={!anzahl}
+          disabled={!alle.length}
           onClick={() => csvSpeichern(quittungsCsv(gruppen, anschrift.csv), `quittungen-${aktion.jahr}.csv`)}
         >
           ⤓ Liste als CSV (Excel)
@@ -435,7 +440,9 @@ function Quittungen({ api }: { api: StoreApi }) {
           ))}
         </tbody>
       </table>
-      {!anzahl && <div className="hinweis">Noch keine Quittungsbitten. Spenden mit „Quittung: noch nicht“ erscheinen hier.</div>}
+      {!alle.length && (
+        <div className="hinweis">Noch keine Quittungsbitten. Spenden und Überweisungen mit „Quittung: noch nicht“ erscheinen hier.</div>
+      )}
       <div className="hinweis">
         Die CSV-Datei enthält Namen, Anschriften und Beträge unverschlüsselt – bitte nur lokal speichern. Status je Spende:{' '}
         {Object.values(QUITTUNG_LABEL).join(' / ')}.
@@ -444,13 +451,299 @@ function Quittungen({ api }: { api: StoreApi }) {
   )
 }
 
+/* ---------------- Bank (Kontoauszug) ---------------- */
+
+function Bank({ api }: { api: StoreApi }) {
+  const { aktion, haushalte, buchungen } = api.store
+  const anschrift = useAnschrift(api)
+  const [vorschau, setVorschau] = useState<{ datei: BankDatei; wahl: Set<string> } | null>(null)
+  const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null)
+  const [von, setVon] = useState(`${aktion.jahr - 1}-12-01`)
+  const [bis, setBis] = useState(`${aktion.jahr}-03-31`)
+  const [filter, setFilter] = useState<'alle' | 'offen' | 'auto' | 'ausgeschlossen'>('alle')
+  const hMap = useMemo(() => new Map(haushalte.map((h) => [h.id, h])), [haushalte])
+  const familienListe = useMemo(
+    () =>
+      haushalte
+        .filter((h) => !h.geloescht)
+        .map((h) => ({ id: h.id, label: `${anzeigeName(h)} · ${anschrift.zeile(h)}` }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'de')),
+    [haushalte, anschrift],
+  )
+  const labelVon = useMemo(() => new Map(familienListe.map((f) => [f.id, f.label])), [familienListe])
+  const idVon = useMemo(() => new Map(familienListe.map((f) => [f.label, f.id])), [familienListe])
+  const bekannt = useMemo(() => new Set(buchungen.map((b) => b.id)), [buchungen])
+
+  const lesen = async (f: File | undefined) => {
+    if (!f) return
+    setMeldung(null)
+    try {
+      const datei = await bankDateiLesen(f)
+      const wahl = new Set(
+        datei.buchungen
+          .filter((b) => !bekannt.has(b.id) && b.datum >= von && b.datum <= bis && STICHWORT.test(`${b.zweck} ${b.buchungstext ?? ''}`))
+          .map((b) => b.id),
+      )
+      setVorschau({ datei, wahl })
+    } catch (e) {
+      setMeldung({ text: (e as Error).message, fehler: true })
+    }
+  }
+  const imZeitraum = vorschau ? vorschau.datei.buchungen.filter((b) => b.datum >= von && b.datum <= bis) : []
+  const uebernehmenKlick = () => {
+    if (!vorschau) return
+    const roh = vorschau.datei.buchungen.filter((b) => vorschau.wahl.has(b.id))
+    const r = uebernehmen(roh, buchungen, haushalte, anschrift.kuerzel)
+    api.setBuchungen(r.neu)
+    for (const b of r.neu) if (b.haushaltId) protokollieren(b, b.haushaltId, true)
+    setVorschau(null)
+    setMeldung({ text: `Übernommen: ${r.neu.length} Gutschriften, davon ${r.zugeordnet} automatisch einer Familie zugeordnet (bitte prüfen).` })
+  }
+  const protokollieren = (b: Buchung, hid: string, auto = false) =>
+    api.setProtokoll({
+      id: neueId(),
+      haushaltId: hid,
+      art: 'spende',
+      text: `Überweisung ${euro(b.betrag)} vom ${datumKurz(b.datum)} zugeordnet${auto ? ' (automatisch)' : ''}`,
+      geaendert: Date.now(),
+      auto: true,
+    })
+  const zuordnen = (b: Buchung, hid: string | undefined) => {
+    api.setBuchungen([{ ...b, haushaltId: hid, zuordnungAuto: undefined, geaendert: Date.now() }])
+    if (hid && hid !== b.haushaltId) protokollieren(b, hid)
+  }
+  const setB = (b: Buchung, teil: Partial<Buchung>) => api.setBuchungen([{ ...b, ...teil, geaendert: Date.now() }])
+
+  const liste = [...buchungen]
+    .sort((a, b) => a.datum.localeCompare(b.datum) || a.name.localeCompare(b.name, 'de'))
+    .filter((b) =>
+      filter === 'offen' ? !b.haushaltId && !b.ausgeschlossen : filter === 'auto' ? b.zuordnungAuto : filter === 'ausgeschlossen' ? b.ausgeschlossen : true,
+    )
+  const aktiv = buchungen.filter((b) => !b.ausgeschlossen)
+
+  return (
+    <div>
+      <div className="filter">
+        <label className="knopf mini">
+          ⤒ Kontoauszug einlesen (CSV oder Excel)
+          <input type="file" hidden accept=".csv,.txt,.xlsx,.xlsm,.xls" onChange={(e) => (lesen(e.target.files?.[0]), (e.target.value = ''))} />
+        </label>
+        <span className="gedimmt">Zeitraum</span>
+        <input type="date" className="mini datum-feld" value={von} onChange={(e) => setVon(e.target.value)} />
+        <span className="gedimmt">bis</span>
+        <input type="date" className="mini datum-feld" value={bis} onChange={(e) => setBis(e.target.value)} />
+        <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          <option value="alle">alle Gutschriften</option>
+          <option value="offen">ohne Familie</option>
+          <option value="auto">automatisch zugeordnet (prüfen)</option>
+          <option value="ausgeschlossen">ausgeschlossen</option>
+        </select>
+        <button
+          className="mini"
+          disabled={!buchungen.length}
+          onClick={() => csvSpeichern(buchungenCsv(buchungen, (id) => (id ? labelVon.get(id) ?? '' : '')), `bank-${aktion.jahr}.csv`)}
+        >
+          ⤓ Export CSV
+        </button>
+      </div>
+      {meldung && <div className={meldung.fehler ? 'meldung fehler' : 'meldung'}>{meldung.text}</div>}
+
+      {vorschau && (
+        <div className="karte bank-vorschau">
+          <div className="karte-zeile">
+            <b>
+              {vorschau.datei.quelle}: {vorschau.datei.buchungen.length} Gutschriften, davon {imZeitraum.length} im Zeitraum
+            </b>
+            <span>
+              <button className="mini" onClick={() => setVorschau({ ...vorschau, wahl: new Set(imZeitraum.filter((b) => !bekannt.has(b.id)).map((b) => b.id)) })}>
+                alle im Zeitraum
+              </button>{' '}
+              <button className="mini" onClick={() => setVorschau({ ...vorschau, wahl: new Set() })}>
+                keine
+              </button>
+            </span>
+          </div>
+          <div className="hinweis">
+            Vorausgewählt sind neue Gutschriften im Zeitraum mit „Sternsinger“, „Dreikönig“, „C+M+B“ oder „Spende“ im Verwendungszweck. Bereits
+            übernommene Gutschriften werden erkannt und nicht doppelt eingelesen.
+          </div>
+          <table className="sp-tabelle">
+            <tbody>
+              {imZeitraum.map((b) => {
+                const alt = bekannt.has(b.id)
+                return (
+                  <tr key={b.id} className={alt ? 'klein' : ''}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        disabled={alt}
+                        checked={vorschau.wahl.has(b.id)}
+                        onChange={(e) => {
+                          const w = new Set(vorschau.wahl)
+                          if (e.target.checked) w.add(b.id)
+                          else w.delete(b.id)
+                          setVorschau({ ...vorschau, wahl: w })
+                        }}
+                      />
+                    </td>
+                    <td>{datumKurz(b.datum)}</td>
+                    <td>{b.name}</td>
+                    <td className="gedimmt bank-zweck">{b.zweck}</td>
+                    <td className="betrag">{euro(b.betrag)}</td>
+                    <td className="gedimmt">{alt ? 'schon übernommen' : b.vorgemerkt ? 'vorgemerkt' : ''}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          <div className="karte-zeile rechts">
+            <button onClick={() => setVorschau(null)}>Abbrechen</button>
+            <button className="st-zugesagt" disabled={!vorschau.wahl.size} onClick={uebernehmenKlick}>
+              {vorschau.wahl.size} Gutschriften übernehmen
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="zaehlung">
+        {aktiv.length} Gutschriften · {euro(aktiv.reduce((s, b) => s + b.betrag, 0))} · einer Familie zugeordnet{' '}
+        {aktiv.filter((b) => b.haushaltId).length} · zur Prüfung {aktiv.filter((b) => b.zuordnungAuto).length}
+        {buchungen.length > aktiv.length && ` · ausgeschlossen ${buchungen.length - aktiv.length}`}
+      </div>
+      <datalist id="bank-familien">
+        {familienListe.map((f) => (
+          <option key={f.id} value={f.label} />
+        ))}
+      </datalist>
+      <table className="sp-tabelle bank-tabelle">
+        <thead>
+          <tr>
+            <th>Buchung</th>
+            <th>Zahler · Verwendungszweck</th>
+            <th>Betrag</th>
+            <th>Familie</th>
+            <th>Quittung</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {liste.map((b) => {
+            const h = b.haushaltId ? hMap.get(b.haushaltId) : undefined
+            const vorschlaege = !h && !b.ausgeschlossen ? kandidaten(b, haushalte, anschrift.kuerzel).slice(0, 4) : []
+            return (
+              <tr key={b.id} className={b.ausgeschlossen ? 'ausgeschlossen' : ''}>
+                <td>{datumKurz(b.datum)}</td>
+                <td>
+                  {b.name || <span className="gedimmt">(ohne Namen)</span>}
+                  <div className="gedimmt bank-zweck">{b.zweck}</div>
+                </td>
+                <td className="betrag">{euro(b.betrag)}</td>
+                <td>
+                  <FamilieFeld
+                    key={`${b.id}:${b.haushaltId ?? ''}`}
+                    label={h ? labelVon.get(h.id) ?? '' : ''}
+                    auto={!!b.zuordnungAuto}
+                    idVon={idVon}
+                    onWahl={(hid) => zuordnen(b, hid)}
+                  />
+                  {b.zuordnungAuto && (
+                    <button className="mini" title="automatische Zuordnung bestätigen" onClick={() => setB(b, { zuordnungAuto: undefined })}>
+                      ✓
+                    </button>
+                  )}
+                  {vorschlaege.length > 0 && (
+                    <div className="bank-vorschlaege">
+                      {vorschlaege.map((k) => (
+                        <button key={k.h.id} className="mini" title={`passt: ${k.grund}`} onClick={() => zuordnen(b, k.h.id)}>
+                          {anzeigeName(k.h)} · {anschrift.zeile(k.h)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <select
+                    className={`mini quittung-${!b.quittung ? 'nicht_erbeten' : b.ausgestellt ? 'ausgestellt' : 'offen'}`}
+                    value={!b.quittung ? 'nicht_erbeten' : b.ausgestellt ? 'ausgestellt' : 'offen'}
+                    onChange={(e) => {
+                      const q = e.target.value
+                      setB(b, {
+                        quittung: q !== 'nicht_erbeten' || undefined,
+                        ausgestellt: q === 'ausgestellt' ? b.ausgestellt ?? Date.now() : undefined,
+                      })
+                    }}
+                  >
+                    <option value="nicht_erbeten">nicht erbeten</option>
+                    <option value="offen">noch nicht</option>
+                    <option value="ausgestellt">ausgestellt</option>
+                  </select>
+                </td>
+                <td>
+                  <button
+                    className="mini"
+                    title={b.ausgeschlossen ? 'wieder zur Sternsingeraktion zählen' : 'gehört nicht zur Sternsingeraktion (z. B. andere Spende)'}
+                    onClick={() => setB(b, { ausgeschlossen: !b.ausgeschlossen || undefined })}
+                  >
+                    {b.ausgeschlossen ? '↺' : '✕'}
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {!buchungen.length && (
+        <div className="hinweis">
+          Noch kein Kontoauszug eingelesen. Im Online-Banking der Sparkasse die Umsätze als „CSV-CAMT“ (oder CSV-MT940) exportieren und hier
+          einlesen; ein Excel-Blatt mit denselben Spalten (z. B. „Bank&amp;Barkasse“) geht ebenso. Gespeichert werden Datum, Betrag, Zahler und
+          Verwendungszweck – keine Kontonummern.
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Familie per Suchliste wählen (Name · Anschrift) */
+function FamilieFeld({
+  label,
+  auto,
+  idVon,
+  onWahl,
+}: {
+  label: string
+  auto: boolean
+  idVon: Map<string, string>
+  onWahl: (id: string | undefined) => void
+}) {
+  const [text, setText] = useState(label)
+  const gueltig = !text || idVon.has(text)
+  return (
+    <input
+      className={`familie-feld ${auto ? 'auto' : ''} ${gueltig ? '' : 'ungueltig'}`}
+      list="bank-familien"
+      placeholder="Familie zuordnen …"
+      value={text}
+      title={auto ? 'automatisch zugeordnet – bitte prüfen' : undefined}
+      onChange={(e) => {
+        setText(e.target.value)
+        const id = idVon.get(e.target.value)
+        if (id) onWahl(id)
+      }}
+      onBlur={() => {
+        if (!text && label) onWahl(undefined)
+        else if (!gueltig) setText(label)
+      }}
+    />
+  )
+}
+
 /* ---------------- Ergebnis ---------------- */
 
 function ErgebnisAnsicht({ api }: { api: StoreApi }) {
-  const { aktion, zaehlungen, teilnahmen } = api.store
+  const { aktion, zaehlungen, teilnahmen, buchungen } = api.store
   const e = useMemo(
-    () => ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag)),
-    [zaehlungen, teilnahmen, aktion.tage],
+    () => ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag), buchungen),
+    [zaehlungen, teilnahmen, aktion.tage, buchungen],
   )
   const barSumme = e.tage.reduce((s, t) => s + t.bar, 0)
   const besuche = e.tage.reduce((s, t) => s + t.besuche, 0)
@@ -502,7 +795,9 @@ function ErgebnisAnsicht({ api }: { api: StoreApi }) {
             <td />
           </tr>
           <tr>
-            <td colSpan={3}>Überweisungen (persönlich zugeordnet, {e.ueberweisungenAnzahl})</td>
+            <td colSpan={3}>
+              Überweisungen ({e.ueberweisungenAnzahl}{e.ueberweisungenBank ? `, davon ${e.ueberweisungenBank} aus dem Kontoauszug` : ''})
+            </td>
             <td className="betrag">{euro(e.ueberweisungen)}</td>
             <td />
           </tr>
@@ -521,7 +816,8 @@ function ErgebnisAnsicht({ api }: { api: StoreApi }) {
       <div className="hinweis">
         Die gezählten Beträge enthalten auch die Barspenden mit Quittungsbitte ({zugeordnetBar.length} Spenden,{' '}
         {euro(zugeordnetBar.reduce((s, t) => s + (t.spende!.betrag ?? 0), 0))}); sie werden nicht doppelt gerechnet. Überweisungen
-        ohne Familienzuordnung kommen mit dem Bankimport hinzu.
+        aus dem Kontoauszug zählen alle übernommenen Gutschriften (ohne „✕ ausgeschlossen“), auch ohne Familie; von Hand erfasste
+        Überweisungen einer Familie nur, solange ihr keine Gutschrift aus dem Kontoauszug zugeordnet ist.
       </div>
     </div>
   )

@@ -29,12 +29,14 @@ import {
   saveStrassen,
   saveTeilnahmen,
   loadZaehlungen,
+  loadBuchungen,
+  saveBuchungen,
   saveZaehlungen,
   delSimulation,
   loadSimulation,
   saveSimulation,
 } from './storage'
-import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme, Zaehlung } from './types'
+import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme, Zaehlung, Buchung } from './types'
 
 type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'tour' | 'protokoll' | 'auswertung' | 'daten'
 
@@ -57,6 +59,7 @@ export interface Store {
   protokoll: ProtokollEintrag[]
   bezirksplan: BezirksPlan
   zaehlungen: Zaehlung[]
+  buchungen: Buchung[]
 }
 
 export interface StoreApi {
@@ -70,6 +73,8 @@ export interface StoreApi {
   setPlan: (p: Plan) => void
   setProtokoll: (e: ProtokollEintrag) => void
   setZaehlung: (z: Zaehlung) => void
+  /** Buchungen einfügen oder ersetzen (je id) */
+  setBuchungen: (l: Buchung[]) => void
   ersetzen: (s: Store) => Promise<void>
   /** Beginn einer laufenden Simulation (ms) oder null */
   simulation: number | null
@@ -93,7 +98,7 @@ export default function App() {
   useEffect(() => {
     ;(async () => {
       const aktion = await loadAktion()
-      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen] = await Promise.all([
+      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen] = await Promise.all([
         loadStrassen(),
         loadHaushalte(),
         loadTeilnahmen(aktion.jahr),
@@ -101,8 +106,9 @@ export default function App() {
         loadProtokoll(aktion.jahr),
         loadBezirksPlan(aktion.jahr),
         loadZaehlungen(aktion.jahr),
+        loadBuchungen(aktion.jahr),
       ])
-      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen }
+      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen }
       const sim = await loadSimulation<Store>()
       if (sim) setSimulation(sim.start)
       // Browser bitten, die Daten nicht bei Speicherknappheit zu löschen
@@ -159,7 +165,8 @@ export default function App() {
       const protokoll = jahrWechsel ? await loadProtokoll(a.jahr) : ref.current?.protokoll ?? []
       const bezirksplan = jahrWechsel ? await loadBezirksPlan(a.jahr) : ref.current?.bezirksplan ?? leererBezirksPlan(a.jahr)
       const zaehlungen = jahrWechsel ? await loadZaehlungen(a.jahr) : ref.current?.zaehlungen ?? []
-      aendern((s) => ({ ...s, aktion: a, teilnahmen, plan, protokoll, bezirksplan, zaehlungen }))
+      const buchungen = jahrWechsel ? await loadBuchungen(a.jahr) : ref.current?.buchungen ?? []
+      aendern((s) => ({ ...s, aktion: a, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen }))
       void saveAktion(a)
     },
     [aendern],
@@ -203,11 +210,24 @@ export default function App() {
     [aendern],
   )
 
+  const setBuchungen = useCallback(
+    (l: Buchung[]) => {
+      const neu = aendern((s) => {
+        const m = new Map(s.buchungen.map((b) => [b.id, b]))
+        for (const b of l) m.set(b.id, b)
+        return { ...s, buchungen: [...m.values()] }
+      })
+      if (neu) void saveBuchungen(neu.aktion.jahr, neu.buchungen)
+    },
+    [aendern],
+  )
+
   const ersetzen = useCallback(async (roh: Store) => {
     // ältere Stände (z. B. Simulationssicherung) kennen noch keine Zählungen
-    const s = { ...roh, zaehlungen: roh.zaehlungen ?? [] }
+    const s = { ...roh, zaehlungen: roh.zaehlungen ?? [], buchungen: roh.buchungen ?? [] }
     await Promise.all([
       saveZaehlungen(s.aktion.jahr, s.zaehlungen),
+      saveBuchungen(s.aktion.jahr, s.buchungen),
       saveAktion(s.aktion),
       saveStrassen(s.strassen),
       saveHaushalte(s.haushalte),
@@ -280,13 +300,14 @@ export default function App() {
             setBezirksPlan,
             setProtokoll,
             setZaehlung,
+            setBuchungen,
             ersetzen,
             simulation,
             simStarten,
             simBeenden,
           }
         : null,
-    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, setZaehlung, ersetzen, simulation, simStarten, simBeenden],
+    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, setZaehlung, setBuchungen, ersetzen, simulation, simStarten, simBeenden],
   )
 
   if (!api) return <div className="loading">Lade …</div>

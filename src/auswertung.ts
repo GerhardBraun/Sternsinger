@@ -1,5 +1,5 @@
 import type { StoreApi } from './App'
-import type { Haushalt, Spende, Teilnahme, ZaehlArt, Zaehlung } from './types'
+import type { Buchung, Haushalt, Spende, Teilnahme, ZaehlArt, Zaehlung } from './types'
 
 /** Münzen in Cent, Scheine in € – absteigend wie auf dem Zählbrett */
 export const MUENZEN = [200, 100, 50, 20, 10, 5, 2, 1]
@@ -115,21 +115,72 @@ export function spendenZeilen(haushalte: Haushalt[], teilnahmen: Teilnahme[], ja
   )
 }
 
+/** Eine Zeile der Quittungsliste: Spende einer Familie (bar/Überweisung von Hand) oder Gutschrift aus dem Kontoauszug */
+export interface QZeile {
+  key: string
+  quelle: 'familie' | 'bank'
+  h?: Haushalt
+  /** Zahler laut Kontoauszug (bei Bankbuchungen ohne Familie) */
+  name: string
+  datum?: string
+  betrag?: number
+  art: 'bar' | 'ueberweisung'
+  stand: QuittungStand
+  t?: Teilnahme
+  b?: Buchung
+}
+
+export function quittungsZeilen(spenden: SpendenZeile[], buchungen: Buchung[], haushalte: Haushalt[]): QZeile[] {
+  const hMap = new Map(haushalte.map((h) => [h.id, h]))
+  const l: QZeile[] = []
+  for (const z of spenden)
+    l.push({
+      key: `f:${z.h.id}`,
+      quelle: 'familie',
+      h: z.h,
+      name: z.h.vorname ? `${z.h.name}, ${z.h.vorname}` : z.h.name,
+      datum: z.datum,
+      betrag: z.betrag,
+      art: z.t.spende?.art ?? 'bar',
+      stand: quittungStand(z.t.spende),
+      t: z.t,
+    })
+  for (const b of buchungen) {
+    if (b.ausgeschlossen) continue
+    const h = b.haushaltId ? hMap.get(b.haushaltId) : undefined
+    l.push({
+      key: b.id,
+      quelle: 'bank',
+      h,
+      name: h ? (h.vorname ? `${h.name}, ${h.vorname}` : h.name) : b.name,
+      datum: b.datum,
+      betrag: b.betrag,
+      art: 'ueberweisung',
+      stand: !b.quittung ? 'nicht_erbeten' : b.ausgestellt ? 'ausgestellt' : 'offen',
+      b,
+    })
+  }
+  return l
+}
+
 /** Quittungsliste: nach Eingangsdatum; je Tag zuerst ab 50 €, dann die kleineren Beträge (Abwägung) */
-export function quittungsListe(zeilen: SpendenZeile[]): { datum?: string; gross: SpendenZeile[]; klein: SpendenZeile[] }[] {
-  const tage = new Map<string, SpendenZeile[]>()
+export function quittungsListe(zeilen: QZeile[]): { datum?: string; gross: QZeile[]; klein: QZeile[] }[] {
+  const tage = new Map<string, QZeile[]>()
   for (const z of zeilen) {
-    if (!z.t.spende?.quittung) continue
+    if (z.stand === 'nicht_erbeten') continue
     const k = z.datum ?? ''
     tage.set(k, [...(tage.get(k) ?? []), z])
   }
   return [...tage.entries()]
     .sort(([a], [b]) => (a || '9999').localeCompare(b || '9999'))
-    .map(([datum, l]) => ({
-      datum: datum || undefined,
-      gross: l.filter((z) => (z.betrag ?? 0) >= QUITTUNG_GRENZE),
-      klein: l.filter((z) => (z.betrag ?? 0) < QUITTUNG_GRENZE),
-    }))
+    .map(([datum, l]) => {
+      l.sort((x, y) => x.name.localeCompare(y.name, 'de'))
+      return {
+        datum: datum || undefined,
+        gross: l.filter((z) => (z.betrag ?? 0) >= QUITTUNG_GRENZE),
+        klein: l.filter((z) => (z.betrag ?? 0) < QUITTUNG_GRENZE),
+      }
+    })
 }
 
 /** CSV für Excel (Semikolon, deutsche Dezimalzahlen, UTF-8 mit BOM) */
@@ -140,20 +191,24 @@ export function quittungsCsv(
   const feld = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
   const zeilen = [['Eingang', 'Name', 'Vorname', 'Straße', 'Nr.', 'PLZ', 'Ort', 'Betrag', 'Art', 'Quittung', 'Hinweis']]
   for (const g of gruppen)
-    for (const [z, klein] of [...g.gross.map((z) => [z, false] as const), ...g.klein.map((z) => [z, true] as const)])
+    for (const [z, klein] of [...g.gross.map((z) => [z, false] as const), ...g.klein.map((z) => [z, true] as const)]) {
+      const a = z.h ? anschrift(z.h) : { strasse: '', ort: '' }
       zeilen.push([
         datumKurz(z.datum),
-        z.h.name,
-        z.h.vorname,
-        anschrift(z.h).strasse,
-        z.h.hnr,
-        z.h.plz,
-        anschrift(z.h).ort,
+        z.h ? z.h.name : z.name,
+        z.h?.vorname ?? '',
+        a.strasse,
+        z.h?.hnr ?? '',
+        z.h?.plz ?? '',
+        a.ort,
         euro(z.betrag, false),
-        z.t.spende?.art === 'ueberweisung' ? 'Überweisung' : 'bar',
-        QUITTUNG_LABEL[quittungStand(z.t.spende)],
-        klein ? `unter ${QUITTUNG_GRENZE} €` : '',
+        z.art === 'ueberweisung' ? 'Überweisung' : 'bar',
+        QUITTUNG_LABEL[z.stand],
+        [klein ? `unter ${QUITTUNG_GRENZE} €` : '', z.quelle === 'bank' && !z.h ? 'Anschrift fehlt (Kontoauszug)' : '']
+          .filter(Boolean)
+          .join(', '),
       ])
+    }
   return '\uFEFF' + zeilen.map((r) => r.map((x) => feld(String(x ?? ''))).join(';')).join('\r\n')
 }
 
@@ -164,11 +219,12 @@ export interface Ergebnis {
   kollekteSaSo: number
   ueberweisungen: number
   ueberweisungenAnzahl: number
+  ueberweisungenBank: number
   /** an das Hilfswerk: Sammlung bar + Sonstiges + Kollekte 6.1. + Überweisungen */
   sammelergebnis: number
 }
 
-export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: number[]): Ergebnis {
+export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: number[], buchungen: Buchung[] = []): Ergebnis {
   const aktiv = zaehlungen.filter((z) => !z.geloescht)
   const summe = (f: (z: Zaehlung) => boolean) => runden(aktiv.filter(f).reduce((s, z) => s + zaehlSumme(z), 0))
   const alleTage = [...new Set([...tage, ...aktiv.filter((z) => z.art === 'tag' && z.tag).map((z) => z.tag!)])].sort((a, b) => a - b)
@@ -179,8 +235,11 @@ export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: 
     besuche: teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art !== 'nicht_da').length,
     nichtDa: teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art === 'nicht_da').length,
   }))
-  const ueb = teilnahmen.filter((t) => t.spende?.art === 'ueberweisung' && t.spende.betrag)
-  const ueberweisungen = runden(ueb.reduce((s, t) => s + (t.spende!.betrag ?? 0), 0))
+  // Überweisungen: Gutschriften aus dem Kontoauszug, dazu von Hand erfasste Überweisungen von Familien ohne zugeordnete Gutschrift
+  const bank = buchungen.filter((b) => !b.ausgeschlossen)
+  const mitBuchung = new Set(bank.map((b) => b.haushaltId).filter(Boolean))
+  const hand = teilnahmen.filter((t) => t.spende?.art === 'ueberweisung' && t.spende.betrag && !mitBuchung.has(t.haushaltId))
+  const ueberweisungen = runden(bank.reduce((s, b) => s + b.betrag, 0) + hand.reduce((s, t) => s + (t.spende!.betrag ?? 0), 0))
   const sonstig = summe((z) => z.art === 'sonstig')
   const kollekte6 = summe((z) => z.art === 'kollekte_6')
   return {
@@ -189,7 +248,8 @@ export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: 
     kollekte6,
     kollekteSaSo: summe((z) => z.art === 'kollekte_saso'),
     ueberweisungen,
-    ueberweisungenAnzahl: ueb.length,
+    ueberweisungenAnzahl: bank.length + hand.length,
+    ueberweisungenBank: bank.length,
     sammelergebnis: runden(tz.reduce((s, t) => s + t.bar, 0) + sonstig + kollekte6 + ueberweisungen),
   }
 }

@@ -124,6 +124,28 @@ export interface Zaehlung {
   geaendert: number
 }
 
+/** Gutschrift aus dem Kontoauszug (Bankimport). IBAN wird bewusst nicht gespeichert. */
+export interface Buchung {
+  /** aus Buchungstag, Betrag, Zahler, Zweck (+ laufende Nummer bei gleichen Buchungen) – erneuter Import erkennt sie wieder */
+  id: string
+  /** Buchungstag „YYYY-MM-DD“ */
+  datum: string
+  betrag: number
+  /** Zahlungspflichtiger laut Kontoauszug */
+  name: string
+  zweck: string
+  buchungstext?: string
+  vorgemerkt?: boolean
+  haushaltId?: string
+  /** automatisch zugeordnet – zur Prüfung markiert */
+  zuordnungAuto?: boolean
+  quittung?: boolean
+  ausgestellt?: number
+  /** nicht zur Sternsingeraktion gehörig */
+  ausgeschlossen?: boolean
+  geaendert: number
+}
+
 export interface Mitteilung {
   tag: number
   /** „HH:MM“ */
@@ -213,4 +235,5 @@ export interface Datenstand {
   protokoll?: ProtokollEintrag[]
   bezirksplan?: BezirksPlan
   zaehlungen?: Zaehlung[]
+  buchungen?: Buchung[]
 }
