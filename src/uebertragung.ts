@@ -83,7 +83,12 @@ export interface Abgleich {
   planNeuer: boolean
 }
 
-function mischen<T extends { geaendert: number }>(lokal: T[], fremd: T[], id: (t: T) => string) {
+function mischen<T extends { geaendert: number }>(
+  lokal: T[],
+  fremd: T[],
+  id: (t: T) => string,
+  verbinden: (sieger: T, verlierer: T) => T = (s) => s,
+) {
   const m = new Map(lokal.map((t) => [id(t), t]))
   let neu = 0
   let geaendert = 0
@@ -94,20 +99,33 @@ function mischen<T extends { geaendert: number }>(lokal: T[], fremd: T[], id: (t
       m.set(id(f), f)
       neu++
     } else if (f.geaendert > l.geaendert) {
-      m.set(id(f), f)
+      m.set(id(f), verbinden(f, l))
       geaendert++
-    } else unveraendert++
+    } else {
+      const v = verbinden(l, f)
+      if (v !== l) {
+        m.set(id(f), v)
+        geaendert++
+      } else unveraendert++
+    }
   }
   return { liste: [...m.values()], neu, geaendert, unveraendert }
 }
 
-/** Je Datensatz gewinnt der jüngere Änderungszeitstempel. */
+/** Tourdaten (besucht, Spende) kommen vom Gerät mit der jüngeren Toureingabe, auch wenn der übrige Datensatz älter ist */
+export function tourdatenVerbinden(sieger: Teilnahme, verlierer: Teilnahme): Teilnahme {
+  if ((verlierer.tourGeaendert ?? 0) <= (sieger.tourGeaendert ?? 0)) return sieger
+  return { ...sieger, besucht: verlierer.besucht, spende: verlierer.spende, tourGeaendert: verlierer.tourGeaendert }
+}
+
+/** Je Datensatz gewinnt der jüngere Änderungszeitstempel (Tourdaten: siehe tourdatenVerbinden). */
 export function abgleichen(lokal: Abgleich['stand'], fremd: Datenstand): Abgleich {
   const h = mischen<Haushalt>(lokal.haushalte, fremd.haushalte, (x) => x.id)
   const t = mischen<Teilnahme>(
     fremd.aktion.jahr === lokal.aktion.jahr ? lokal.teilnahmen : [],
     fremd.teilnahmen,
     (x) => x.haushaltId,
+    tourdatenVerbinden,
   )
   return {
     stand: {

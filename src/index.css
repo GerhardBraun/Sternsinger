@@ -1091,3 +1091,183 @@ button.klapp-text {
   color: var(--gold);
   padding: 0.05rem 0.1rem;
 }
+/* ---------------------------------------------------------------- Begleitmodus (Tour) */
+.begleitung {
+  font-size: 15px;
+  max-width: 60rem;
+  margin: 0 auto;
+}
+.tour-leiste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+.tour-stand {
+  flex: 1;
+}
+.tour-naechste {
+  border: 2px solid var(--gold);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.8rem;
+  background: var(--flaeche);
+}
+.tn-titel {
+  color: var(--gold);
+  font-size: 13px;
+  margin-bottom: 0.2rem;
+}
+.tour-fertig {
+  padding: 0.8rem;
+  border: 1px solid #3c6;
+  border-radius: 8px;
+}
+.tour-karte {
+  padding: 0.3rem 0.2rem 0.5rem;
+}
+.tour-liste .tour-karte {
+  background: var(--flaeche);
+  border-left: 3px solid #555;
+  padding-left: 0.6rem;
+  margin: 0 0 0.3rem;
+}
+.tk-kopf {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.tk-name {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+.tour-karte.gross .tk-name {
+  font-size: 1.45em;
+}
+.tk-adr {
+  color: #9cc4e8;
+  text-decoration: none;
+}
+.tk-zeiten {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tk-merkmale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+  margin: 0.3rem 0;
+  font-size: 13px;
+}
+.tk-merkmale .marke {
+  background: var(--gold-bg);
+  color: var(--gold);
+  border-radius: 4px;
+  padding: 0 0.35rem;
+}
+.tk-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.tk-knoepfe button,
+.tk-knoepfe a.knopf {
+  min-height: 2.6rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 15px;
+}
+button.tk-besucht {
+  background: #1f5a2e;
+  border: 1px solid #3c9a55;
+  color: #fff;
+  font-weight: 700;
+  min-width: 9rem;
+}
+button.tk-nichtda {
+  background: #4a1f1f;
+  border: 1px solid #c24b4b;
+  color: #f0c0c0;
+}
+.tk-erledigt {
+  color: #7fd38f;
+  font-weight: 700;
+}
+.tk-erledigt.nicht-da {
+  color: #f0a0a0;
+}
+.tk-erledigt .zeitfeld {
+  font-size: 15px;
+  width: 4rem;
+}
+.tk-spende {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.4rem;
+  font-size: 14px;
+}
+.tk-betrag {
+  width: 5rem;
+  font-size: 15px;
+}
+.tk-protokoll {
+  margin-top: 0.4rem;
+  font-size: 13px;
+}
+.tl-abschnitt {
+  color: var(--gold);
+  font-size: 12px;
+  margin: 0.6rem 0 0.1rem;
+  border-bottom: 1px solid #333;
+}
+.tl-zeile {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1.2fr) minmax(0, 1fr) 4.5rem;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.45rem 0.3rem;
+  border-bottom: 1px solid #242424;
+  cursor: pointer;
+}
+.tl-zeile > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-zeile.naechste {
+  background: var(--gold-bg);
+}
+.tl-zeile.erledigt {
+  opacity: 0.55;
+}
+.tl-zeile.erledigt .tl-status {
+  color: #7fd38f;
+}
+.tl-zeile.nicht-da {
+  opacity: 0.55;
+}
+.tl-zeile.nicht-da .tl-status {
+  color: #f0a0a0;
+}
+.tl-zeit {
+  font-variant-numeric: tabular-nums;
+}
+.tl-adr {
+  color: #aaa;
+}
+.tl-status {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .tl-zeile {
+    grid-template-columns: 5.2rem 1fr 3.5rem;
+  }
+  .tl-zeile .tl-adr {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+}

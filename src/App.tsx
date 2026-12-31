@@ -5,6 +5,7 @@ import ProtokollAnsicht from './components/Protokoll'
 import { autoProtokoll } from './protokoll'
 import { berechnePlan, type PlanErgebnis } from './bezirksplan'
 import { strassenIndex } from './logic'
+import Begleitung from './components/Begleitung'
 import Bezirksplanung from './components/Bezirksplanung'
 import Uebersicht from './components/Uebersicht'
 import Verzeichnis from './components/Verzeichnis'
@@ -28,12 +29,13 @@ import {
 } from './storage'
 import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme } from './types'
 
-type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'protokoll' | 'daten'
+type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'tour' | 'protokoll' | 'daten'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'verzeichnis', label: 'Verzeichnis' },
   { id: 'planung', label: 'Planung' },
   { id: 'uebersicht', label: 'Übersicht' },
+  { id: 'tour', label: 'Tour' },
   { id: 'protokoll', label: 'Protokoll' },
   { id: 'daten', label: 'Daten' },
 ]
@@ -62,7 +64,12 @@ export interface StoreApi {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('verzeichnis')
+  // zuletzt gewählte Registerkarte merken (auf dem iPad öffnet die App so wieder mit „Tour“)
+  const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem('sternsinger.tab') as Tab | null) ?? 'verzeichnis')
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t)
+    localStorage.setItem('sternsinger.tab', t)
+  }, [])
   const [store, setStore] = useState<Store | null>(null)
   // Spiegel des aktuellen Stands: schnelle Änderungen hintereinander dürfen sich nicht überschreiben
   const ref = useRef<Store | null>(null)
@@ -83,7 +90,7 @@ export default function App() {
       void navigator.storage?.persist?.()
       ref.current = s
       setStore(s)
-      if (haushalte.length === 0) setTab('daten')
+      if (haushalte.length === 0) setTabState('daten')
     })()
   }, [])
 
@@ -238,6 +245,7 @@ export default function App() {
         {tab === 'planung' && <Bezirksplanung api={api} />}
         {tab === 'uebersicht' && <Uebersicht api={api} onHandplanung={() => setTab('handplanung')} />}
         {tab === 'handplanung' && <Planung api={api} />}
+        {tab === 'tour' && <Begleitung api={api} onDaten={() => setTab('daten')} />}
         {tab === 'protokoll' && <ProtokollAnsicht api={api} />}
         {tab === 'daten' && <Daten api={api} />}
       </main>

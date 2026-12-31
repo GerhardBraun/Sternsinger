@@ -50,7 +50,16 @@ export function autoProtokoll(
   if (nm && (!am || am.erfasst !== nm.erfasst)) l = eintragen(l, id, 'mitteilung', `mitgeteilt: ${mitteilungText(nm)}`, false)
   else if (!nm && am) l = eintragen(l, id, 'mitteilung', 'Mitteilung zurückgenommen', false)
   if (neu.besucht && neu.besucht.erfasst !== alt?.besucht?.erfasst)
-    l = eintragen(l, id, 'notiz', `besucht ${TAG_LABEL(neu.besucht.tag)} ${neu.besucht.zeit}`, true)
+    l = eintragen(
+      l,
+      id,
+      'besuch',
+      `${neu.besucht.art === 'nicht_da' ? 'niemand angetroffen' : 'besucht'} ${TAG_LABEL(neu.besucht.tag)} ${neu.besucht.zeit}`,
+      true,
+    )
+  else if (!neu.besucht && alt?.besucht) l = eintragen(l, id, 'besuch', 'Besuch zurückgenommen', true)
+  if (JSON.stringify(alt?.spende ?? null) !== JSON.stringify(neu.spende ?? null) && neu.spende)
+    l = eintragen(l, id, 'spende', `Spende ${neu.spende.betrag ?? '?'} €${neu.spende.quittung ? ' – Quittung erbeten' : ''}`, true)
   return l
 }
 
@@ -60,6 +69,8 @@ export const ART_LABEL: Record<ProtokollArt, string> = {
   status: 'Status',
   notiz: 'Notiz',
   allgemein: 'allgemein',
+  besuch: 'Besuch',
+  spende: 'Spende',
 }
 
 

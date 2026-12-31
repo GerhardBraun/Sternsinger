@@ -85,7 +85,11 @@ export interface Teilnahme {
   /** zusätzliche Slots nach diesem Besuch (negativ = schneller) */
   puffer?: number
   /** protokollierte Besuchszeit (tatsächlich erfolgt) */
-  besucht?: { tag: number; zeit: string; erfasst: number }
+  besucht?: { tag: number; zeit: string; erfasst: number; art?: 'besucht' | 'nicht_da' }
+  /** Spende bei Quittungsbitte (Begleitmodus) */
+  spende?: { betrag?: number; quittung?: boolean }
+  /** letzte Änderung an besucht/spende (auch Zurücknehmen) – beim Abgleich gewinnen die jüngeren Tourdaten */
+  tourGeaendert?: number
   geaendert: number
 }
 
@@ -102,7 +106,7 @@ export interface Mitteilung {
   toleranz?: number
 }
 
-export type ProtokollArt = 'mitteilung' | 'zeiten' | 'status' | 'notiz' | 'allgemein'
+export type ProtokollArt = 'mitteilung' | 'zeiten' | 'status' | 'notiz' | 'allgemein' | 'besuch' | 'spende'
 
 /** Kommunikationsprotokoll: je Familie (haushaltId) oder allgemein (ohne haushaltId) */
 export interface ProtokollEintrag {
