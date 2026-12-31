@@ -1396,3 +1396,14 @@ button.tk-nichtda {
   min-width: 2.2rem;
   font-size: 13px;
 }
+.sl-eintrag.ausgeblendet {
+  opacity: 0.35;
+}
+.sl-eintrag.treffer .sl-key {
+  color: var(--gold);
+  font-weight: 700;
+}
+select.filter-aktiv {
+  border-color: var(--gold);
+  color: var(--gold);
+}

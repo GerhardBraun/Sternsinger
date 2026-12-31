@@ -96,8 +96,13 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const passt = (h: Haushalt | undefined) =>
     !!h && (!q || suchText(`${h.name} ${h.vorname} ${adresse(h, ortsKuerzel)} ${h.telefon} ${h.mobil ?? ''}`).includes(q))
   const strassenMap = useMemo(() => strassenIndex(strassen), [strassen])
+  // Filter nach Bezirk (zum Steuern der Aufteilung in Abschnitte)
+  const [bezFilter, setBezFilter] = useState<number | 'alle'>('alle')
+  const bezPasst = (bez: number | null | undefined) => bezFilter === 'alle' || bez === bezFilter
+  const bezirkListe = [...erg.mitglieder.keys()].sort((x, y) => x - y)
   const abgesagt = haushalte
     .filter((h) => !h.geloescht && !h.gestrichen && tMap.get(h.id)?.status === 'abgesagt' && passt(h))
+    .filter((h) => bezPasst(effektiverBezirk(h, tMap.get(h.id), strassenMap)))
     .sort(haushaltVergleich)
 
   // ---------------------------------------------------------------- Aktionen
@@ -493,6 +498,24 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           ))}
         </div>
         <input type="search" placeholder="Suche …" value={suche} onChange={(e) => setSuche(e.target.value)} />
+        <select
+          className={bezFilter === 'alle' ? '' : 'filter-aktiv'}
+          value={String(bezFilter)}
+          title="nur die Abschnitte eines Bezirks zeigen"
+          onChange={(e) => setBezFilter(e.target.value === 'alle' ? 'alle' : Number(e.target.value))}
+        >
+          <option value="alle">alle Bezirke</option>
+          {bezirkListe.map((b) => (
+            <option key={b} value={b}>
+              Bezirk {b} · {bezirkOrt.get(b) ?? '?'} ({erg.mitglieder.get(b)?.length ?? 0})
+            </option>
+          ))}
+        </select>
+        {bezFilter !== 'alle' && (
+          <span className="gedimmt bez-info" title="Abschnitte dieses Bezirks (Besuche)">
+            {erg.tage.flatMap((d) => d.abschnitte.filter((a) => a.bez === bezFilter)).map((a) => `${a.key} (${a.besuche.length})`).join(' · ') || 'keine Abschnitte'}
+          </span>
+        )}
         <span className="gedimmt">
           {gesamt} eingeplant · {erg.nichtEinplanbar.length} nicht einplanbar
         </span>
@@ -519,7 +542,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             {t.abschnitte.map((a, i) => (
               <div
                 key={a.key}
-                className={`sl-eintrag ${a.terminiert ? 'terminiert' : ''} ${gezogen?.key === a.key ? 'gezogen' : ''}`}
+                className={`sl-eintrag ${a.terminiert ? 'terminiert' : ''} ${gezogen?.key === a.key ? 'gezogen' : ''} ${bezFilter === 'alle' ? '' : a.bez === bezFilter ? 'treffer' : 'ausgeblendet'}`}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = 'move'
@@ -553,6 +576,8 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       <div className="bp-haupt">
       {tageSichtbar.map((t) => {
         const d = aktion.tage.find((x) => x.tag === t.tag)
+        const gefiltert = t.abschnitte.filter((a) => bezPasst(a.bez))
+        if (bezFilter !== 'alle' && !gefiltert.length) return null
         const anzahl = t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)
         const ende = t.abschnitte.length ? t.abschnitte[t.abschnitte.length - 1].ende : 0
         return (
@@ -580,7 +605,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 bis {uhrzeit(ende)} · {anzahl} Besuche · {t.abschnitte.length} Abschnitte
               </span>
             </header>
-            {t.abschnitte.map((a) => (
+            {gefiltert.map((a) => (
               <div key={a.key} id={`abschnitt-${a.key}`} className="bp-abschnitt">
                 {markierung(a.uebergang)}
                 {abschnittKopf(a)}
@@ -605,6 +630,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             <span className="g-info">kein Bezirk oder kein erlaubter Tag (Wunsch-/Ausschlusszeiten, Besuchstage des Bezirks)</span>
           </header>
           {erg.nichtEinplanbar
+            .filter((id) => bezPasst(erg.bezirkVon.get(id)))
             .map((id) => hMap.get(id)!)
             .filter(passt)
             .map((h) => {
