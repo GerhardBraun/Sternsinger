@@ -173,3 +173,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **01.01.2027 – Besuchszahl beim Erfassen, „Jahr abschließen“ (Benutzer):** Mehrfachbesuche belegen nur n × 10 min (Puffer nur, wenn von Hand gesetzt). „besucht“/„niemand da“ speichert `besucht.anzahl`; Ergebnis und Tour-Stand zählen damit (`erfassteBesuche`), spätere Änderungen an `besucheFest` wirken nicht zurück; eine Korrektur „Besuche nur JAHR“ gilt auch für den erfassten Besuch. Auswertung → Vorjahre: „🔒 Jahr abschließen“ legt die laufenden Kennzahlen als `Vorjahr` mit `quelle: 'app'` ab (neu abschließen möglich); ein Excel-Import überschreibt abgeschlossene Jahre nicht.
 
 - **01.01.2027 – 📌 als Ein/Aus-Knopf (Benutzer):** In jeder Planungszeile sichtbar; farbig = fest im angezeigten Abschnitt (`fest` mit tag/num, bei Teilabschnitt `teil: true`), grau = frei nach den Regeln. Gepinnte Besuche bleiben, wenn sich für andere Besuche des Abschnitts etwas ändert.
+
+- **01.01.2027 – App-Icon (Benutzer):** Icons aus dem Logo „Sternsinger Schattenriß“ (weißer Grund): pwa-192/512, maskable-512 mit Sicherheitszone, apple-touch-icon 180, favicon.png 64 (ersetzt favicon.svg).
