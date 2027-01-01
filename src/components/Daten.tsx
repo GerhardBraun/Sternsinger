@@ -10,7 +10,7 @@ const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 const GERAET_KEY = 'sternsinger.geraet'
 
 export default function Daten({ api }: { api: StoreApi }) {
-  const { aktion, haushalte, strassen, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen } = api.store
+  const { aktion, haushalte, strassen, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen, vorjahre } = api.store
   const [gesichert, setGesichert] = useState(() => Number(localStorage.getItem('sternsinger.gesichert') ?? 0))
   const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null)
 
@@ -71,6 +71,7 @@ export default function Daten({ api }: { api: StoreApi }) {
       bezirksplan,
       zaehlungen,
       buchungen,
+      vorjahre,
     }
     try {
       const inhalt = await verschluesseln(stand, passwort)
@@ -270,7 +271,7 @@ export default function Daten({ api }: { api: StoreApi }) {
             if (!confirm('Alle Daten auf diesem Gerät löschen?')) return
             await allesLoeschen(aktion.jahr)
             const a = standardAktion()
-            await api.ersetzen({ aktion: a, strassen: [], haushalte: [], teilnahmen: [], plan: leererPlan(a.jahr), protokoll: [], bezirksplan: leererBezirksPlan(a.jahr), zaehlungen: [], buchungen: [] })
+            await api.ersetzen({ aktion: a, strassen: [], haushalte: [], teilnahmen: [], plan: leererPlan(a.jahr), protokoll: [], bezirksplan: leererBezirksPlan(a.jahr), zaehlungen: [], buchungen: [], vorjahre: [] })
             setMeldung({ text: 'Alle Daten gelöscht.' })
           }}
         >

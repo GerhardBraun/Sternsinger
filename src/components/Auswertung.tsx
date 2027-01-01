@@ -29,15 +29,19 @@ import { adresse, anzeigeName, leereTeilnahme, neueId, ortsNamen, strassenAnzeig
 import type { Buchung, ZaehlArt, Zaehlung } from '../types'
 import { bankDateiLesen, buchungenCsv, kandidaten, STICHWORT, uebernehmen, type BankDatei } from '../bankimport'
 import BetragFeld from './BetragFeld'
+import { kennzahlenAktuell, kennzahlenVorjahr, vorjahreLesen, type Kennzahlen } from '../vergleich'
+
+const r2 = (x: number) => Math.round(x * 100) / 100
 import SpendeEditor from './SpendeEditor'
 
-type Ansicht = 'zaehlung' | 'spenden' | 'bank' | 'quittungen' | 'ergebnis'
+type Ansicht = 'zaehlung' | 'spenden' | 'bank' | 'quittungen' | 'ergebnis' | 'vergleich'
 const ANSICHTEN: { id: Ansicht; label: string }[] = [
   { id: 'zaehlung', label: 'Zählhilfe' },
   { id: 'spenden', label: 'Spenden' },
   { id: 'bank', label: 'Bank' },
   { id: 'quittungen', label: 'Quittungsliste' },
   { id: 'ergebnis', label: 'Ergebnis' },
+  { id: 'vergleich', label: 'Vorjahre' },
 ]
 
 function csvSpeichern(inhalt: string, name: string) {
@@ -75,6 +79,7 @@ export default function Auswertung({ api }: { api: StoreApi }) {
       {ansicht === 'bank' && <Bank api={api} />}
       {ansicht === 'quittungen' && <Quittungen api={api} />}
       {ansicht === 'ergebnis' && <ErgebnisAnsicht api={api} />}
+      {ansicht === 'vergleich' && <Vergleich api={api} />}
     </div>
   )
 }
@@ -818,6 +823,136 @@ function ErgebnisAnsicht({ api }: { api: StoreApi }) {
         {euro(zugeordnetBar.reduce((s, t) => s + (t.spende!.betrag ?? 0), 0))}); sie werden nicht doppelt gerechnet. Überweisungen
         aus dem Kontoauszug zählen alle übernommenen Gutschriften (ohne „✕ ausgeschlossen“), auch ohne Familie; von Hand erfasste
         Überweisungen einer Familie nur, solange ihr keine Gutschrift aus dem Kontoauszug zugeordnet ist.
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Vorjahresvergleich ---------------- */
+
+type Zeile = { label: string; wert: (k: Kennzahlen) => number | undefined; art?: 'summe' | 'gesamt' | 'gedimmt'; anzahl?: boolean }
+
+function Vergleich({ api }: { api: StoreApi }) {
+  const { aktion, zaehlungen, teilnahmen, buchungen, vorjahre } = api.store
+  const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null)
+  const [anzahl, setAnzahl] = useState(() => Number(localStorage.getItem('sternsinger.vergleichJahre') ?? 10))
+  const aktuell = useMemo(
+    () =>
+      kennzahlenAktuell(
+        aktion.jahr,
+        ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag), buchungen),
+      ),
+    [aktion, zaehlungen, teilnahmen, buchungen],
+  )
+  const alle = useMemo(
+    () => [...vorjahre.filter((v) => v.jahr !== aktion.jahr).map(kennzahlenVorjahr), aktuell].sort((a, b) => a.jahr - b.jahr),
+    [vorjahre, aktuell, aktion.jahr],
+  )
+  const spalten = anzahl > 0 ? alle.slice(-anzahl - 1) : alle
+  const tage = [1, 2, 3, 4, 5, 6].filter((t) => alle.some((k) => k.tage[t] || k.besuche[t]))
+
+  const lesen = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      const l = await vorjahreLesen(f)
+      api.setVorjahre(l.filter((v) => v.jahr !== aktion.jahr))
+      setMeldung({ text: `Übernommen: ${l.length} Jahre (${l[0]?.jahr}–${l[l.length - 1]?.jahr}).` })
+    } catch (e) {
+      setMeldung({ text: (e as Error).message, fehler: true })
+    }
+  }
+
+  const zeilen: (Zeile | string)[] = [
+    'Sammlung',
+    ...tage.map((t): Zeile => ({ label: `${t}.1.`, wert: (k) => k.tage[t] })),
+    { label: 'Weiteres', wert: (k) => k.weiteres || undefined, art: 'gedimmt' },
+    { label: 'Sammlung gesamt', wert: (k) => k.sammlung, art: 'summe' },
+    { label: 'Überweisungen (Bank)', wert: (k) => k.bank || undefined },
+    { label: 'Kollekte 6.1.', wert: (k) => k.kollekte6 || undefined },
+    { label: 'an das Hilfswerk', wert: (k) => k.hilfswerk, art: 'summe' },
+    { label: 'Kollekte Sa/So (Bistumskasse)', wert: (k) => k.kollekteSaSo || undefined, art: 'gedimmt' },
+    { label: 'Gesamt (wie Excel)', wert: (k) => k.gesamt, art: 'gesamt' },
+    'Besuche',
+    ...tage.map((t): Zeile => ({ label: `${t}.1.`, wert: (k) => k.besuche[t], anzahl: true })),
+    { label: 'Besuche gesamt', wert: (k) => k.besucheGesamt || undefined, art: 'summe', anzahl: true },
+    { label: 'Ø je Besuch (Sammlung der Tage)', wert: (k) => k.jeBesuch },
+  ]
+  const zahlText = (z: Zeile, v: number | undefined) => (v === undefined ? '' : z.anzahl ? String(v) : euro(v, false))
+  const gesamtZeile = zeilen.find((z): z is Zeile => typeof z !== 'string' && z.art === 'gesamt')!
+  const maxGesamt = Math.max(...alle.filter((k) => !k.aktuell).map((k) => k.gesamt), 0)
+
+  return (
+    <div>
+      <div className="filter">
+        <label className="knopf mini">
+          ⤒ Ergebnisse aus Excel einlesen
+          <input type="file" hidden accept=".xlsx,.xlsm,.xls" onChange={(e) => (lesen(e.target.files?.[0]), (e.target.value = ''))} />
+        </label>
+        <select
+          value={anzahl}
+          onChange={(e) => {
+            setAnzahl(Number(e.target.value))
+            localStorage.setItem('sternsinger.vergleichJahre', e.target.value)
+          }}
+        >
+          <option value={5}>letzte 5 Jahre</option>
+          <option value={10}>letzte 10 Jahre</option>
+          <option value={0}>alle Jahre</option>
+        </select>
+        <span className="gedimmt">
+          {vorjahre.length ? `${vorjahre.length} Vorjahre gespeichert` : 'noch keine Vorjahre eingelesen'} · Beträge in €
+        </span>
+      </div>
+      {meldung && <div className={meldung.fehler ? 'meldung fehler' : 'meldung'}>{meldung.text}</div>}
+      <div className="vgl-rahmen">
+        <table className="vgl-tabelle">
+          <thead>
+            <tr>
+              <th />
+              {spalten.map((k) => (
+                <th key={k.jahr} className={k.aktuell ? 'aktuell' : ''}>
+                  {k.jahr}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {zeilen.map((z, i) =>
+              typeof z === 'string' ? (
+                <tr key={i} className="vgl-bereich">
+                  <td colSpan={spalten.length + 1}>{z}</td>
+                </tr>
+              ) : (
+                <tr key={i} className={z.art ?? ''}>
+                  <td>{z.label}</td>
+                  {spalten.map((k) => (
+                    <td key={k.jahr} className={k.aktuell ? 'aktuell' : ''}>
+                      {zahlText(z, z.wert(k))}
+                    </td>
+                  ))}
+                </tr>
+              ),
+            )}
+            <tr className="gedimmt">
+              <td>Diff. Vorjahr</td>
+              {spalten.map((k) => {
+                const i = alle.indexOf(k)
+                const d = i > 0 ? r2(gesamtZeile.wert(k)! - gesamtZeile.wert(alle[i - 1])!) : undefined
+                return (
+                  <td key={k.jahr} className={`${k.aktuell ? 'aktuell' : ''} ${d !== undefined && d < 0 ? 'minus' : 'plus'}`}>
+                    {d === undefined ? '' : `${d > 0 ? '+' : ''}${euro(d, false)}`}
+                  </td>
+                )
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="hinweis">
+        Das laufende Jahr {aktion.jahr} (golden) kommt aus der App: Zählungen je Tag, Überweisungen aus dem Bankimport, Kollekten aus der
+        Zählhilfe, Besuche aus der Tour. „Gesamt (wie Excel)“ enthält wie die Excel-Tabelle auch die Kollekte Sa/So; „an das Hilfswerk“
+        ohne sie. Bestes Vorjahr (Gesamt): {euro(maxGesamt)}. Das Blatt „Ergebnisse“ muss nur einmal eingelesen werden; ein erneutes
+        Einlesen ersetzt die Vorjahre.
       </div>
     </div>
   )

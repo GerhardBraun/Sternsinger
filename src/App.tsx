@@ -30,13 +30,15 @@ import {
   saveTeilnahmen,
   loadZaehlungen,
   loadBuchungen,
+  loadVorjahre,
+  saveVorjahre,
   saveBuchungen,
   saveZaehlungen,
   delSimulation,
   loadSimulation,
   saveSimulation,
 } from './storage'
-import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme, Zaehlung, Buchung } from './types'
+import type { Aktion, BezirksPlan, Haushalt, Plan, ProtokollEintrag, Strasse, Teilnahme, Zaehlung, Buchung, Vorjahr } from './types'
 
 type Tab = 'verzeichnis' | 'planung' | 'uebersicht' | 'handplanung' | 'tour' | 'protokoll' | 'auswertung' | 'daten'
 
@@ -60,6 +62,8 @@ export interface Store {
   bezirksplan: BezirksPlan
   zaehlungen: Zaehlung[]
   buchungen: Buchung[]
+  /** Ergebnisse früherer Jahre (jahresunabhängig gespeichert) */
+  vorjahre: Vorjahr[]
 }
 
 export interface StoreApi {
@@ -75,6 +79,8 @@ export interface StoreApi {
   setZaehlung: (z: Zaehlung) => void
   /** Buchungen einfügen oder ersetzen (je id) */
   setBuchungen: (l: Buchung[]) => void
+  /** Vorjahre einfügen oder ersetzen (je Jahr) */
+  setVorjahre: (l: Vorjahr[]) => void
   ersetzen: (s: Store) => Promise<void>
   /** Beginn einer laufenden Simulation (ms) oder null */
   simulation: number | null
@@ -98,7 +104,7 @@ export default function App() {
   useEffect(() => {
     ;(async () => {
       const aktion = await loadAktion()
-      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen] = await Promise.all([
+      const [strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen, vorjahre] = await Promise.all([
         loadStrassen(),
         loadHaushalte(),
         loadTeilnahmen(aktion.jahr),
@@ -107,8 +113,9 @@ export default function App() {
         loadBezirksPlan(aktion.jahr),
         loadZaehlungen(aktion.jahr),
         loadBuchungen(aktion.jahr),
+        loadVorjahre(),
       ])
-      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen }
+      const s = { aktion, strassen, haushalte, teilnahmen, plan, protokoll, bezirksplan, zaehlungen, buchungen, vorjahre }
       const sim = await loadSimulation<Store>()
       if (sim) setSimulation(sim.start)
       // Browser bitten, die Daten nicht bei Speicherknappheit zu löschen
@@ -222,12 +229,25 @@ export default function App() {
     [aendern],
   )
 
+  const setVorjahre = useCallback(
+    (l: Vorjahr[]) => {
+      const neu = aendern((s) => {
+        const m = new Map(s.vorjahre.map((v) => [v.jahr, v]))
+        for (const v of l) m.set(v.jahr, v)
+        return { ...s, vorjahre: [...m.values()].sort((a, b) => a.jahr - b.jahr) }
+      })
+      if (neu) void saveVorjahre(neu.vorjahre)
+    },
+    [aendern],
+  )
+
   const ersetzen = useCallback(async (roh: Store) => {
     // ältere Stände (z. B. Simulationssicherung) kennen noch keine Zählungen
-    const s = { ...roh, zaehlungen: roh.zaehlungen ?? [], buchungen: roh.buchungen ?? [] }
+    const s = { ...roh, zaehlungen: roh.zaehlungen ?? [], buchungen: roh.buchungen ?? [], vorjahre: roh.vorjahre ?? [] }
     await Promise.all([
       saveZaehlungen(s.aktion.jahr, s.zaehlungen),
       saveBuchungen(s.aktion.jahr, s.buchungen),
+      saveVorjahre(s.vorjahre),
       saveAktion(s.aktion),
       saveStrassen(s.strassen),
       saveHaushalte(s.haushalte),
@@ -301,13 +321,14 @@ export default function App() {
             setProtokoll,
             setZaehlung,
             setBuchungen,
+            setVorjahre,
             ersetzen,
             simulation,
             simStarten,
             simBeenden,
           }
         : null,
-    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, setZaehlung, setBuchungen, ersetzen, simulation, simStarten, simBeenden],
+    [store, ergebnis, setHaushalt, setTeilnahme, setAktion, setPlan, setBezirksPlan, setProtokoll, setZaehlung, setBuchungen, setVorjahre, ersetzen, simulation, simStarten, simBeenden],
   )
 
   if (!api) return <div className="loading">Lade …</div>

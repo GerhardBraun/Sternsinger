@@ -146,6 +146,22 @@ export interface Buchung {
   geaendert: number
 }
 
+/** Ergebnis eines früheren Jahres (einmaliger Import aus dem Excel-Blatt „Ergebnisse“) */
+export interface Vorjahr {
+  jahr: number
+  /** Sammlung bar je Tag (1–6) */
+  tage: Record<number, number>
+  weiteres?: number
+  /** Überweisungen („Bank&Barkasse“) */
+  bank?: number
+  kollekteSa?: number
+  kollekteSo?: number
+  kollekte6?: number
+  /** Anzahl Besuche je Tag */
+  besuche: Record<number, number>
+  geaendert: number
+}
+
 export interface Mitteilung {
   tag: number
   /** „HH:MM“ */
@@ -236,4 +252,5 @@ export interface Datenstand {
   bezirksplan?: BezirksPlan
   zaehlungen?: Zaehlung[]
   buchungen?: Buchung[]
+  vorjahre?: Vorjahr[]
 }

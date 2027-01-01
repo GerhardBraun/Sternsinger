@@ -1644,3 +1644,60 @@ label.knopf.mini {
 .bank-vorschau {
   margin: 0.5rem 0;
 }
+.vgl-rahmen {
+  overflow-x: auto;
+}
+.vgl-tabelle {
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vgl-tabelle th {
+  color: var(--gold);
+  background: var(--flaeche-2);
+  padding: 0.25rem 0.5rem;
+  text-align: right;
+}
+.vgl-tabelle td {
+  padding: 0.1rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #242424;
+}
+.vgl-tabelle td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: #121212;
+}
+.vgl-tabelle .aktuell {
+  background: var(--gold-bg);
+  color: var(--gold);
+}
+.vgl-tabelle th.aktuell {
+  background: var(--gold);
+  color: #111;
+}
+.vgl-tabelle tr.summe td {
+  border-top: 1px solid var(--linie);
+  font-weight: 600;
+}
+.vgl-tabelle tr.gesamt td {
+  border-top: 2px solid var(--gold);
+  font-weight: 700;
+}
+.vgl-tabelle tr.gedimmt td {
+  color: var(--gedimmt);
+}
+.vgl-tabelle tr.gedimmt td.aktuell {
+  color: var(--gold);
+}
+.vgl-tabelle tr.vgl-bereich td {
+  color: var(--gold);
+  font-weight: 600;
+  padding-top: 0.6rem;
+  text-align: left;
+}
+.vgl-tabelle td.minus {
+  color: #f08a8a;
+}
