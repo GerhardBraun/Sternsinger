@@ -411,7 +411,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                   {bs ? <span className="tl-ist">{bs.zeit}</span> : uhrzeit(p)}
                   {ausserhalb && <span className="warn"> ⚠ {p < fenster(s.t.mitgeteilt!)[0] ? 'früh' : 'spät'}</span>}
                 </span>
-                <span className="tl-name">{anzeigeName(s.h)}</span>
+                <span className="tl-name" title={anzeigeName(s.h)}>{anzeigeName(s.h)}</span>
                 <span className="tl-adr"><MitteKuerzen text={adresse(s.h, ortsKuerzel)} /></span>
                 <span className="tl-tel" onClick={(e) => e.stopPropagation()}>
                   {telefonNummern(s.h.mobil || s.h.telefon, aktion.vorwahl)

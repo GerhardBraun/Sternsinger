@@ -165,3 +165,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **01.01.2027 – Tour-Karte wie Planung (Benutzer):** Aufklappfeld eines Besuchs in der Tour mit denselben vier Aufklappfeldern der 2. Ebene wie in der Planung: Kommunikationsprotokoll (mit Anzahl), Wunsch- und Ausschlusszeiten (mit Vorjahren), Kontaktdaten (eigene Straßenliste), Spende (Überschrift mit Kurzfassung, `spendeKurz`).
 
 - **01.01.2027 – Spaltenbreiten Name/Anschrift (Benutzer):** In Planung und Tour höchstens 10,8 em (Name mit ca. 23 Zeichen) bzw. 11,9 em (Straße mit Hausnummer, ca. 23 Zeichen); längere Namen werden am Ende abgeschnitten. Anschriften werden in der Mitte gekürzt, die letzten 7 Zeichen bleiben sichtbar („Musterstr…aße 12b“; Komponente `MitteKuerzen`, voller Text als Tooltip). Übriger Platz geht in der Planung an Kontakt/WAZ, in der Tour an die Telefonspalte.
+
+- **01.01.2027 – Tooltips und WhatsApp-Spalte (Benutzer):** Voller Name als Tooltip in Planung und Tour. Planung: WhatsApp (💬, Link öffnet den Chat) in eigener schmaler Spalte vor den Telefonnummern (`Kontakt waSpalte`); auf schmalen Bildschirmen unter der Uhrzeit.
