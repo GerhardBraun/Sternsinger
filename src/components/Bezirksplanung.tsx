@@ -20,7 +20,9 @@ import {
 import { konflikte, uhrzeit } from '../plan'
 import type { Haushalt, Teilnahme } from '../types'
 import MitteilungEingabe from './MitteilungEingabe'
-import { KontaktEditor, ZeitenEditor } from './Editoren'
+import { KontaktEditor, StatusWahl, ZeitenEditor } from './Editoren'
+import SpendeEditor from './SpendeEditor'
+import { euro } from '../auswertung'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
 import { useHoeheAlsVariable } from '../hoehe'
@@ -315,6 +317,9 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           <div className="bp-detail" onClick={(e) => e.stopPropagation()}>
             {k.length > 0 && <div className="p-konflikte">⚠ {k.join(' · ')}</div>}
             <div className="p-reihe">
+              <StatusWahl api={api} t={t} />
+            </div>
+            <div className="p-reihe">
               Puffer nach diesem Besuch:
               <button className="mini" onClick={() => setT(t, { puffer: (t.puffer ?? 0) - 1 })}>
                 −
@@ -342,11 +347,20 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             </details>
             <details className="p-reihe-details">
               <summary>Wunsch- und Ausschlusszeiten{zeitenKurz(t) ? ` (${zeitenKurz(t)})` : ''}</summary>
-              <ZeitenEditor api={api} h={h} t={t} mitAbsage />
+              <ZeitenEditor api={api} h={h} t={t} />
             </details>
             <details className="p-reihe-details">
               <summary>Kontaktdaten</summary>
               <KontaktEditor api={api} h={h} t={t} ortsKuerzel={ortsKuerzel} strassenListeId="strassen-liste-plan" />
+            </details>
+            <details className="p-reihe-details">
+              <summary>
+                Spende
+                {t.spende
+                  ? ` (${t.spende.betrag !== undefined ? euro(t.spende.betrag) : 'Betrag offen'}${t.spende.art === 'ueberweisung' ? ', Überweisung' : ''}${t.spende.quittung ? (t.spende.ausgestellt ? ', Quittung ausgestellt' : ', Quittung erbeten') : ''})`
+                  : ''}
+              </summary>
+              <SpendeEditor api={api} t={t} />
             </details>
           </div>
         )}

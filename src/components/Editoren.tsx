@@ -1,11 +1,43 @@
 import type { StoreApi } from '../App'
-import { strassenAnzeige, TAG_LABEL } from '../logic'
-import type { Haushalt, Teilnahme, Zeitangabe } from '../types'
+import { codeText, historienJahre, STATUS_REIHE, strassenAnzeige, TAG_LABEL } from '../logic'
+import { STATUS_LABEL, type Haushalt, type Teilnahme, type Zeitangabe } from '../types'
 import { Feld, Haken } from './Feld'
 import ZeitFeld from './ZeitFeld'
 
-/** Wunsch- und Ausschlusszeiten je Aktionstag (egal → nicht → Wunsch, optional von–bis) */
-export function ZeitenEditor({ api, h, t, mitAbsage = false }: { api: StoreApi; h: Haushalt; t: Teilnahme; mitAbsage?: boolean }) {
+/** Status der Familie für dieses Jahr (noch nicht angefragt … abgesagt) */
+export function StatusWahl({ api, t }: { api: StoreApi; t: Teilnahme }) {
+  return (
+    <div className="segment" onClick={(e) => e.stopPropagation()}>
+      {STATUS_REIHE.map((s) => (
+        <button
+          key={s}
+          className={t.status === s ? `seg aktiv st-${s}` : 'seg'}
+          onClick={() => api.setTeilnahme({ ...t, status: s, geaendert: Date.now() })}
+        >
+          {STATUS_LABEL[s]}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Besuche der vergangenen Jahre (Codes aus der Excel-Historie) */
+export function Historie({ h }: { h: Haushalt }) {
+  const jahre = historienJahre(h)
+  if (!jahre.length) return null
+  return (
+    <div className="historie">
+      {jahre.map((j) => (
+        <span key={j} className="hist">
+          <b>{j}</b> {codeText(h.historie[j])}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** Wunsch- und Ausschlusszeiten je Aktionstag (egal → nicht → Wunsch, optional von–bis), dazu die Besuche der Vorjahre */
+export function ZeitenEditor({ api, h, t }: { api: StoreApi; h: Haushalt; t: Teilnahme }) {
   const { aktion } = api.store
   const setT = (teil: Partial<Teilnahme>) => api.setTeilnahme({ ...t, ...teil, geaendert: Date.now() })
   const zeitFuer = (tag: number) => t.zeiten.find((z) => z.tag === tag)
@@ -49,20 +81,12 @@ export function ZeitenEditor({ api, h, t, mitAbsage = false }: { api: StoreApi; 
               </div>
             )
           })}
-        {mitAbsage && (
-          <button
-            className={t.status === 'abgesagt' ? 'tag-knopf absage aktiv' : 'tag-knopf absage'}
-            title={t.status === 'abgesagt' ? 'Absage zurücknehmen (Status wieder „offen“)' : 'Familie hat für dieses Jahr abgesagt – nicht einplanen'}
-            onClick={() => setT({ status: t.status === 'abgesagt' ? 'offen' : 'abgesagt' })}
-          >
-            {t.status === 'abgesagt' ? '✕ abgesagt' : 'abgesagt'}
-          </button>
-        )}
       </div>
       <p className="hinweis">
         Ohne Uhrzeit gilt der ganze Tag. Tippen wechselt: egal → nicht → Wunsch. Uhrzeit auch als Kürzel (42 = 14:20).
       </p>
       {h.vorjahrHinweis && <p className="hinweis">Letztes Mal: „{h.vorjahrHinweis}“</p>}
+      <Historie h={h} />
       <Feld label={`Notiz ${aktion.jahr}`} wert={t.notiz} breit onSpeichern={(v) => setT({ notiz: v })} />
     </div>
   )

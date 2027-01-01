@@ -1,8 +1,8 @@
 import type { StoreApi } from '../App'
-import { codeText, STATUS_REIHE, historienJahre, TAG_LABEL, telefonAnzeige, telefonNummern, waNummer, whatsappLink } from '../logic'
-import { STATUS_LABEL, type Haushalt, type Teilnahme } from '../types'
+import { TAG_LABEL, telefonAnzeige, telefonNummern, waNummer, whatsappLink } from '../logic'
+import type { Haushalt, Teilnahme } from '../types'
 import { uhrzeit } from '../plan'
-import { KontaktEditor, ZeitenEditor } from './Editoren'
+import { KontaktEditor, StatusWahl, ZeitenEditor } from './Editoren'
 import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
 import SpendeEditor from './SpendeEditor'
@@ -26,34 +26,26 @@ export default function HaushaltKarte({
   const vorwahl = aktion.vorwahl
 
   const setH = (teil: Partial<Haushalt>) => api.setHaushalt({ ...h, ...teil, geaendert: Date.now() })
-  const setT = (teil: Partial<Teilnahme>) => api.setTeilnahme({ ...t, ...teil, geaendert: Date.now() })
 
   const tel = telefonAnzeige(h.telefon, vorwahl)
-  const jahre = historienJahre(h)
   const geplant = api.ergebnis.zuordnung.get(h.id)
 
   return (
     <div className="karte">
       <div className="karte-zeile">
-        <div className="segment">
-          {STATUS_REIHE.map((s) => (
-            <button key={s} className={t.status === s ? `seg aktiv st-${s}` : 'seg'} onClick={() => setT({ status: s })}>
-              {STATUS_LABEL[s]}
-            </button>
-          ))}
-        </div>
+        <StatusWahl api={api} t={t} />
         <button className="klein" onClick={onSchliessen}>
           schließen ▲
         </button>
       </div>
 
       <div className="karte-zeile">
-        {telefonNummern(h.telefon, vorwahl).map((n) => (
+        {telefonNummern(h.telefon || h.mobil || '', vorwahl).map((n) => (
           <a key={n.link} className="knopf" href={n.link}>
             ☎ {n.anzeige}
           </a>
         ))}
-        {tel && h.whatsapp && (
+        {(tel || h.mobil) && h.whatsapp && (
           <a className="knopf wa" href={whatsappLink(waNummer(h), vorwahl)} target="_blank" rel="noreferrer">
             WhatsApp
           </a>
@@ -85,15 +77,6 @@ export default function HaushaltKarte({
         <KontaktEditor api={api} h={h} t={t} ortsKuerzel={ortsKuerzel} strassenListeId={strassenListeId} />
       </fieldset>
 
-      {jahre.length > 0 && (
-        <div className="historie">
-          {jahre.map((j) => (
-            <span key={j} className="hist">
-              <b>{j}</b> {codeText(h.historie[j])}
-            </span>
-          ))}
-        </div>
-      )}
 
       <div className="karte-zeile rechts">
         <button
