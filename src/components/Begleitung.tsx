@@ -23,6 +23,7 @@ import { spendeKurz } from '../auswertung'
 import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
+import MitteKuerzen from './MitteKuerzen'
 
 interface Station {
   a: Abschnitt
@@ -411,7 +412,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                   {ausserhalb && <span className="warn"> ⚠ {p < fenster(s.t.mitgeteilt!)[0] ? 'früh' : 'spät'}</span>}
                 </span>
                 <span className="tl-name">{anzeigeName(s.h)}</span>
-                <span className="tl-adr">{adresse(s.h, ortsKuerzel)}</span>
+                <span className="tl-adr"><MitteKuerzen text={adresse(s.h, ortsKuerzel)} /></span>
                 <span className="tl-tel" onClick={(e) => e.stopPropagation()}>
                   {telefonNummern(s.h.mobil || s.h.telefon, aktion.vorwahl)
                     .slice(0, 1)

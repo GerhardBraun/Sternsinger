@@ -25,6 +25,7 @@ import SpendeEditor from './SpendeEditor'
 import { spendeKurz } from '../auswertung'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
+import MitteKuerzen from './MitteKuerzen'
 import { useHoeheAlsVariable } from '../hoehe'
 import AbschnittFeld from './AbschnittFeld'
 
@@ -297,7 +298,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           </span>
           <span className="punkt" />
           <span className="bp-name">{anzeigeName(h)}</span>
-          <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+          <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
           <Kontakt h={h} vorwahl={aktion.vorwahl} />
           <ZeitFeld
             key={`anker-${feldStand}`}
@@ -428,7 +429,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 </span>
                 <span className="punkt" />
                 <span className="bp-name">{anzeigeName(h)}</span>
-                <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+                <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
                 <Kontakt h={h} vorwahl={aktion.vorwahl} />
                 <span className="gedimmt bp-ueber2">{z ? `→ ${abschnittKey(z.bez, z.tag, z.num)}` : 'nicht einplanbar'}</span>
                 <span className="bp-waz">
@@ -691,7 +692,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                   <span className="bp-zeit">–</span>
                   <span className="punkt" />
                   <span className="bp-name">{anzeigeName(h)}</span>
-                  <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+                  <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
                   <Kontakt h={h} vorwahl={aktion.vorwahl} />
                   <span className="gedimmt bp-ueber2">Bezirk {erg.bezirkVon.get(h.id) ?? '–'}</span>
                   <span className="bp-waz">{zeitenKurz(t)}</span>
@@ -714,7 +715,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 <span className="bp-zeit">–</span>
                 <span className="punkt" />
                 <span className="bp-name">{anzeigeName(h)}</span>
-                <span className="bp-adr">{adresse(h, ortsKuerzel)}</span>
+                <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
                 <Kontakt h={h} vorwahl={aktion.vorwahl} />
                 <span className="gedimmt bp-ueber2">Bezirk {effektiverBezirk(h, t, strassenMap) ?? '–'}</span>
                 <span className="bp-waz">{zeitenKurz(t)}</span>
