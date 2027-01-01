@@ -269,7 +269,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
         )}
         {offen === h.id && (
           <details className="tk-protokoll">
-            <summary>Notiz / Protokoll</summary>
+            <summary>Notiz / Kommunikationsprotokoll</summary>
             <FamilienProtokoll api={api} haushaltId={h.id} />
           </details>
         )}

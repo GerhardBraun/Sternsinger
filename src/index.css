@@ -1701,3 +1701,14 @@ label.knopf.mini {
 .vgl-tabelle td.minus {
   color: #f08a8a;
 }
+.p-reihe.neu-berechnen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  background: var(--gold-bg);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  color: var(--gold);
+}

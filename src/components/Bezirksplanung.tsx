@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { StoreApi } from '../App'
-import { abschnittKey, besuchsTage, effektiverBezirk, tagAusgeschlossen, tagNum, type Abschnitt } from '../bezirksplan'
+import { abschnittKey, besuchsTage, effektiverBezirk, tagAusgeschlossen, tagNum, type Abschnitt, type PlanErgebnis } from '../bezirksplan'
 import {
   adresse,
   anzeigeName,
@@ -58,10 +58,38 @@ export function Kontakt({ h, vorwahl }: { h: Haushalt; vorwahl: string }) {
 
 export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const { aktion, haushalte, teilnahmen, strassen, bezirksplan: bp } = api.store
-  const erg = api.ergebnis
   const [tagFilter, setTagFilter] = useState<number | 'alle'>('alle')
   const [suche, setSuche] = useState('')
-  const [offen, setOffen] = useState<string | null>(null)
+  const [offen, setOffenRoh] = useState<string | null>(null)
+
+  // Verzögerte Neuberechnung: Wird im geöffneten Eintrag der eingeplante Tag ausgeschlossen oder „abgesagt“ gewählt,
+  // bleibt die bisherige Planung stehen, bis „geplante Zeit neu berechnen“ gedrückt wird (Benutzerwunsch 1.1.2027).
+  const [eingefroren, setEingefroren] = useState<PlanErgebnis | null>(null)
+  const [vorher, setVorher] = useState<{ erg: PlanErgebnis; t?: string }>({ erg: api.ergebnis })
+  // (Familien ohne gespeicherte Teilnahme gelten als „offen“ ohne Zeiten)
+  const offenT = offen ? teilnahmen.find((x) => x.haushaltId === offen) ?? leereTeilnahme(offen) : undefined
+  const offenStand = offenT ? JSON.stringify([offenT.status, offenT.zeiten]) : undefined
+  const platz = (e: PlanErgebnis, id: string) => {
+    const z = e.zuordnung.get(id)
+    return z ? abschnittKey(z.bez, z.tag, z.num) : ''
+  }
+  if (vorher.erg !== api.ergebnis || vorher.t !== offenStand) {
+    if (offen) {
+      if (eingefroren && platz(eingefroren, offen) === platz(api.ergebnis, offen)) setEingefroren(null)
+      else if (!eingefroren && vorher.t !== undefined && vorher.t !== offenStand && platz(vorher.erg, offen) && platz(vorher.erg, offen) !== platz(api.ergebnis, offen))
+        setEingefroren(vorher.erg)
+    }
+    setVorher({ erg: api.ergebnis, t: offenStand })
+  }
+  const erg = eingefroren ?? api.ergebnis
+  const neuBerechnen = () => setEingefroren(null)
+  const setOffen = (id: string | null) => {
+    if (eingefroren) {
+      if (!window.confirm('Geplante Zeit neu berechnen?')) return
+      setEingefroren(null)
+    }
+    setOffenRoh(id)
+  }
   const [weitereOffen, setWeitereOffen] = useState<Set<string>>(new Set())
   const [zu, setZu] = useState<Set<string>>(new Set())
   const [rueckfrage, setRueckfrage] = useState<{
@@ -316,6 +344,18 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         {istOffen && (
           <div className="bp-detail" onClick={(e) => e.stopPropagation()}>
             {k.length > 0 && <div className="p-konflikte">⚠ {k.join(' · ')}</div>}
+            {eingefroren && (
+              <div className="p-reihe neu-berechnen">
+                <span>
+                  {t.status === 'abgesagt'
+                    ? 'Abgesagt – der Besuch steht noch an der bisherigen Stelle.'
+                    : 'Der eingeplante Tag ist jetzt ausgeschlossen – der Besuch steht noch an der bisherigen Stelle.'}
+                </span>
+                <button className="st-zugesagt" onClick={neuBerechnen}>
+                  geplante Zeit neu berechnen
+                </button>
+              </div>
+            )}
             <div className="p-reihe">
               <StatusWahl api={api} t={t} />
             </div>
@@ -342,7 +382,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             {h.bemerkung && <div className="p-reihe">Bem.: {h.bemerkung}</div>}
             <MitteilungEingabe api={api} h={h} geplant={{ tag: a.tag, min: b.min }} />
             <details className="p-reihe-details">
-              <summary>Protokoll ({api.store.protokoll.filter((x) => x.haushaltId === h.id && !x.geloescht).length})</summary>
+              <summary>Kommunikationsprotokoll ({api.store.protokoll.filter((x) => x.haushaltId === h.id && !x.geloescht).length})</summary>
               <FamilienProtokoll api={api} haushaltId={h.id} />
             </details>
             <details className="p-reihe-details">

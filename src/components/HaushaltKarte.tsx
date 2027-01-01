@@ -40,11 +40,18 @@ export default function HaushaltKarte({
       </div>
 
       <div className="karte-zeile">
-        {telefonNummern(h.telefon || h.mobil || '', vorwahl).map((n) => (
-          <a key={n.link} className="knopf" href={n.link}>
+        {telefonNummern(h.telefon, vorwahl).map((n) => (
+          <a key={n.link} className="knopf" href={n.link} title="Telefon">
             ☎ {n.anzeige}
           </a>
         ))}
+        {telefonNummern(h.mobil ?? '', vorwahl)
+          .filter((n) => !telefonNummern(h.telefon, vorwahl).some((x) => x.link === n.link))
+          .map((n) => (
+            <a key={n.link} className="knopf" href={n.link} title="Mobil">
+              📱 {n.anzeige}
+            </a>
+          ))}
         {(tel || h.mobil) && h.whatsapp && (
           <a className="knopf wa" href={whatsappLink(waNummer(h), vorwahl)} target="_blank" rel="noreferrer">
             WhatsApp
