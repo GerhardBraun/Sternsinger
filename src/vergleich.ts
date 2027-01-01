@@ -138,6 +138,22 @@ export function kennzahlenVorjahr(v: Vorjahr): Kennzahlen {
   }
 }
 
+/** „Jahr abschließen“: die laufenden Zahlen als festes Vorjahr */
+export function alsVorjahr(k: Kennzahlen): Vorjahr {
+  return {
+    jahr: k.jahr,
+    tage: { ...k.tage },
+    weiteres: k.weiteres || undefined,
+    bank: k.bank || undefined,
+    kollekteSa: k.kollekteSaSo || undefined,
+    kollekte6: k.kollekte6 || undefined,
+    besuche: { ...k.besuche },
+    besucheGesamt: k.besucheGesamt,
+    quelle: 'app',
+    geaendert: Date.now(),
+  }
+}
+
 export function kennzahlenAktuell(jahr: number, e: Ergebnis): Kennzahlen {
   const tage = Object.fromEntries(e.tage.filter((t) => t.zaehlungen).map((t) => [t.tag, t.bar]))
   const besuche = Object.fromEntries(e.tage.filter((t) => t.besuche).map((t) => [t.tag, t.besuche]))

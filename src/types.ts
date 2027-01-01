@@ -87,7 +87,14 @@ export interface Teilnahme {
   /** zusätzliche Slots nach diesem Besuch (negativ = schneller) */
   puffer?: number
   /** protokollierte Besuchszeit (tatsächlich erfolgt) */
-  besucht?: { tag: number; zeit: string; erfasst: number; art?: 'besucht' | 'nicht_da' }
+  besucht?: {
+    tag: number
+    zeit: string
+    erfasst: number
+    art?: 'besucht' | 'nicht_da'
+    /** Zahl der Besuche, die beim Erfassen galt – spätere Änderungen an besucheFest wirken nicht zurück */
+    anzahl?: number
+  }
   /** Anzahl Besuche unter dieser Adresse nur in diesem Jahr (vor besucheFest) */
   besuche?: number
   /** persönlich zugeordnete Spende (Quittungsbitte oder Überweisung) */
@@ -165,6 +172,8 @@ export interface Vorjahr {
   besuche: Record<number, number>
   /** Besuche gesamt laut Excel-Summenzeile (mit Korrekturen von Hand) – gilt vor der Summe der Tage */
   besucheGesamt?: number
+  /** 'app' = mit „Jahr abschließen“ aus der App festgeschrieben; sonst aus dem Excel-Blatt */
+  quelle?: 'app'
   geaendert: number
 }
 

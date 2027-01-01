@@ -29,6 +29,12 @@ export function anzahlBesuche(h: Pick<Haushalt, 'besucheFest'> | undefined, t: P
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1
 }
 
+/** Für die Zählung: die beim Erfassen festgehaltene Zahl, sonst die jetzt geltende */
+export function erfassteBesuche(h: Haushalt | undefined, t: Teilnahme | undefined): number {
+  const n = t?.besucht?.anzahl
+  return n !== undefined && Number.isFinite(n) && n >= 1 ? Math.floor(n) : anzahlBesuche(h, t)
+}
+
 /** Summe der Besuche eines Abschnitts (mehrere Besuche unter einer Adresse zählen einzeln) */
 export const besuchZahl = (a: { besuche: { anzahl?: number }[] }) => a.besuche.reduce((n, b) => n + (b.anzahl ?? 1), 0)
 

@@ -1,5 +1,5 @@
 import type { StoreApi } from './App'
-import { anzahlBesuche } from './bezirksplan'
+import { erfassteBesuche } from './bezirksplan'
 import type { Buchung, Haushalt, Spende, Teilnahme, ZaehlArt, Zaehlung } from './types'
 
 /** Münzen in Cent, Scheine in € – absteigend wie auf dem Zählbrett */
@@ -234,7 +234,7 @@ export function ergebnis(
 ): Ergebnis {
   // mehrere Besuche unter einer Adresse zählen einzeln
   const hMap = new Map(haushalte.map((h) => [h.id, h]))
-  const zahl = (l: Teilnahme[]) => l.reduce((n, t) => n + anzahlBesuche(hMap.get(t.haushaltId), t), 0)
+  const zahl = (l: Teilnahme[]) => l.reduce((n, t) => n + erfassteBesuche(hMap.get(t.haushaltId), t), 0)
   const aktiv = zaehlungen.filter((z) => !z.geloescht)
   const summe = (f: (z: Zaehlung) => boolean) => runden(aktiv.filter(f).reduce((s, z) => s + zaehlSumme(z), 0))
   const alleTage = [...new Set([...tage, ...aktiv.filter((z) => z.art === 'tag' && z.tag).map((z) => z.tag!)])].sort((a, b) => a - b)

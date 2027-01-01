@@ -156,14 +156,15 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   }
 
   // gezählt werden Besuche (mehrere Besuche unter einer Adresse einzeln)
-  const zahl = (l: Station[]) => l.reduce((n, s) => n + (s.b.anzahl ?? 1), 0)
+  // erledigte Besuche mit der beim Erfassen festgehaltenen Zahl
+  const zahl = (l: Station[]) => l.reduce((n, s) => n + ((erledigt(s) ? s.t.besucht!.anzahl : undefined) ?? s.b.anzahl ?? 1), 0)
   const anzahlBesucht = zahl(stationen.filter((s) => erledigt(s) && s.t.besucht!.art !== 'nicht_da'))
   const anzahlNichtDa = zahl(stationen.filter((s) => erledigt(s) && s.t.besucht!.art === 'nicht_da'))
 
   // Besuchszeit im 5-Minuten-Raster (genügt und ist übersichtlicher)
   const fuenf = (m: number) => Math.round(m / 5) * 5
   const erfassen = (s: Station, art: 'besucht' | 'nicht_da') =>
-    setT(s.t, { besucht: { tag, zeit: uhrzeit(fuenf(sim ? simZeit : jetztMinuten(new Date()))), erfasst: Date.now(), art } })
+    setT(s.t, { besucht: { tag, zeit: uhrzeit(fuenf(sim ? simZeit : jetztMinuten(new Date()))), erfasst: Date.now(), art, anzahl: s.b.anzahl ?? 1 } })
 
   const karte = (i: number, gross: boolean) => {
     const s = stationen[i]

@@ -1,5 +1,5 @@
 import type { StoreApi } from '../App'
-import { anzahlBesuche } from '../bezirksplan'
+import { anzahlBesuche, erfassteBesuche } from '../bezirksplan'
 import { codeText, historienJahre, STATUS_REIHE, strassenAnzeige, TAG_LABEL } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Teilnahme, type Zeitangabe } from '../types'
 import { Feld, Haken } from './Feld'
@@ -151,12 +151,15 @@ export function KontaktEditor({
           }}
         />
         <Feld
-          label={`Besuche nur ${aktion.jahr} · gilt: ${anzahlBesuche(h, t)}`}
+          label={`Besuche nur ${aktion.jahr} · gilt: ${erfassteBesuche(h, t)}${t.besucht?.anzahl !== undefined ? ' (erfasst)' : ''}`}
           wert={t.besuche ? String(t.besuche) : ''}
           platzhalter={String(h.besucheFest ?? 1)}
           onSpeichern={(v) => {
             const n = Math.floor(Number(v))
-            setT({ besuche: v === '' || !(n >= 1) ? undefined : n })
+            const besuche = v === '' || !(n >= 1) ? undefined : n
+            // eine Korrektur für dieses Jahr gilt auch für einen schon erfassten Besuch
+            if (t.besucht) setT({ besuche, besucht: { ...t.besucht, anzahl: anzahlBesuche(h, { ...t, besuche }) }, tourGeaendert: Date.now() })
+            else setT({ besuche })
           }}
         />
         <Feld label="Telefon" typ="tel" wert={h.telefon} onSpeichern={(v) => setH({ telefon: v })} />

@@ -29,7 +29,7 @@ import { adresse, anzeigeName, leereTeilnahme, neueId, ortsNamen, strassenAnzeig
 import type { Buchung, ZaehlArt, Zaehlung } from '../types'
 import { bankDateiLesen, buchungenCsv, kandidaten, STICHWORT, uebernehmen, type BankDatei } from '../bankimport'
 import BetragFeld from './BetragFeld'
-import { kennzahlenAktuell, kennzahlenVorjahr, vorjahreLesen, type Kennzahlen } from '../vergleich'
+import { alsVorjahr, kennzahlenAktuell, kennzahlenVorjahr, vorjahreLesen, type Kennzahlen } from '../vergleich'
 
 const r2 = (x: number) => Math.round(x * 100) / 100
 import SpendeEditor from './SpendeEditor'
@@ -848,6 +848,15 @@ function Vergleich({ api }: { api: StoreApi }) {
     () => [...vorjahre.filter((v) => v.jahr !== aktion.jahr).map(kennzahlenVorjahr), aktuell].sort((a, b) => a.jahr - b.jahr),
     [vorjahre, aktuell, aktion.jahr],
   )
+  const abgeschlossen = vorjahre.find((v) => v.jahr === aktion.jahr && v.quelle === 'app')
+  const abschliessen = () => {
+    const frage = abgeschlossen
+      ? `${aktion.jahr} wurde am ${new Date(abgeschlossen.geaendert).toLocaleString('de-DE')} abgeschlossen. Mit den jetzigen Zahlen neu abschließen?`
+      : `Die Zahlen von ${aktion.jahr} als festes Vorjahr ablegen?\n\nSammlung ${euro(aktuell.sammlung, false)} € · an das Hilfswerk ${euro(aktuell.hilfswerk, false)} € · ${aktuell.besucheGesamt} Besuche\n\nSpätere Änderungen in der App wirken dann nicht mehr auf dieses Jahr zurück; „neu abschließen“ ist möglich.`
+    if (!window.confirm(frage)) return
+    api.setVorjahre([alsVorjahr(aktuell)])
+    setMeldung({ text: `${aktion.jahr} ist abgeschlossen und steht ab dem nächsten Jahr als Vorjahr in der Tabelle.` })
+  }
   const spalten = anzahl > 0 ? alle.slice(-anzahl - 1) : alle
   const tage = [1, 2, 3, 4, 5, 6].filter((t) => alle.some((k) => k.tage[t] || k.besuche[t]))
 
@@ -855,8 +864,16 @@ function Vergleich({ api }: { api: StoreApi }) {
     if (!f) return
     try {
       const l = await vorjahreLesen(f)
-      api.setVorjahre(l.filter((v) => v.jahr !== aktion.jahr))
-      setMeldung({ text: `Übernommen: ${l.length} Jahre (${l[0]?.jahr}–${l[l.length - 1]?.jahr}).` })
+      // mit „Jahr abschließen“ festgeschriebene Jahre behalten ihre Zahlen
+      const fest = new Set(vorjahre.filter((v) => v.quelle === 'app').map((v) => v.jahr))
+      const neu = l.filter((v) => v.jahr !== aktion.jahr && !fest.has(v.jahr))
+      api.setVorjahre(neu)
+      const uebersprungen = l.filter((v) => fest.has(v.jahr)).map((v) => v.jahr)
+      setMeldung({
+        text:
+          `Übernommen: ${neu.length} Jahre (${l[0]?.jahr}–${l[l.length - 1]?.jahr}).` +
+          (uebersprungen.length ? ` Nicht überschrieben (in der App abgeschlossen): ${uebersprungen.join(', ')}.` : ''),
+      })
     } catch (e) {
       setMeldung({ text: (e as Error).message, fehler: true })
     }
@@ -900,8 +917,14 @@ function Vergleich({ api }: { api: StoreApi }) {
           <option value={0}>alle Jahre</option>
         </select>
         <span className="gedimmt">
-          {vorjahre.length ? `${vorjahre.length} Vorjahre gespeichert` : 'noch keine Vorjahre eingelesen'} · Beträge in €
+          {vorjahre.length ? `${vorjahre.filter((v) => v.jahr !== aktion.jahr).length} Vorjahre gespeichert` : 'noch keine Vorjahre eingelesen'} · Beträge in €
         </span>
+        <button className="mini" onClick={abschliessen} title="Die Zahlen des laufenden Jahres als festes Vorjahr ablegen">
+          {abgeschlossen ? `↻ ${aktion.jahr} neu abschließen` : `🔒 Jahr ${aktion.jahr} abschließen`}
+        </button>
+        {abgeschlossen && (
+          <span className="gedimmt">abgeschlossen am {new Date(abgeschlossen.geaendert).toLocaleDateString('de-DE')}</span>
+        )}
       </div>
       {meldung && <div className={meldung.fehler ? 'meldung fehler' : 'meldung'}>{meldung.text}</div>}
       <div className="vgl-rahmen">
