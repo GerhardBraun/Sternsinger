@@ -34,8 +34,25 @@ export function vorjahreAusZeilen(zeilen: Zelle[][]): Vorjahr[] {
     .map(([i, c]) => ({ i, jahr: c as number }))
   const jahre = new Map(spalten.map((s) => [s.jahr, { jahr: s.jahr, tage: {}, besuche: {}, geaendert: Date.now() } as Vorjahr]))
   let bereich: 'sammlung' | 'besuche' | 'ende' = 'sammlung'
+  // nach „Diff Maximum“ folgt ohne Beschriftung die Summenzeile der Besuche (von Hand korrigiert, gilt vor der Summe der Tage)
+  let summenzeileErwartet = false
   for (const z of zeilen.slice(kopf + 1)) {
     const a = text(z[0])
+    if (/^diff maximum/.test(a)) {
+      summenzeileErwartet = true
+      continue
+    }
+    if (summenzeileErwartet && !a) {
+      const werte = spalten.map(({ i }) => zahl(z[i]))
+      if (werte.some((w) => w !== undefined)) {
+        summenzeileErwartet = false
+        if (werte.every((w) => w === undefined || Number.isInteger(w)))
+          spalten.forEach(({ jahr }, k) => {
+            if (werte[k] !== undefined) jahre.get(jahr)!.besucheGesamt = werte[k]
+          })
+        continue
+      }
+    }
     if (/^anzahl besuche/.test(a)) {
       bereich = 'besuche'
       continue
@@ -104,7 +121,7 @@ export function kennzahlenVorjahr(v: Vorjahr): Kennzahlen {
   const sammlung = r2(summe(v.tage) + (v.weiteres ?? 0))
   const kollekteSaSo = r2((v.kollekteSa ?? 0) + (v.kollekteSo ?? 0))
   const hilfswerk = r2(sammlung + (v.bank ?? 0) + (v.kollekte6 ?? 0))
-  const besucheGesamt = summe(v.besuche)
+  const besucheGesamt = v.besucheGesamt ?? summe(v.besuche)
   return {
     jahr: v.jahr,
     tage: v.tage,

@@ -159,6 +159,8 @@ export interface Vorjahr {
   kollekte6?: number
   /** Anzahl Besuche je Tag */
   besuche: Record<number, number>
+  /** Besuche gesamt laut Excel-Summenzeile (mit Korrekturen von Hand) – gilt vor der Summe der Tage */
+  besucheGesamt?: number
   geaendert: number
 }
 
