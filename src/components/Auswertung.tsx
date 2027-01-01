@@ -5,6 +5,9 @@ import {
   ergebnis,
   euro,
   MUENZEN,
+  muenzAnzahl,
+  muenzAnzahlSetzen,
+  muenzBetrag,
   muenzFehler,
   muenzLabel,
   muenzSumme,
@@ -168,25 +171,30 @@ function Zaehlhilfe({ api }: { api: StoreApi }) {
               <thead>
                 <tr>
                   <th>Münzen</th>
-                  <th>Betrag €</th>
-                  <th className="gedimmt">Stück</th>
+                  <th>Anzahl</th>
+                  <th className="gedimmt">Betrag</th>
                 </tr>
               </thead>
               <tbody>
                 {MUENZEN.map((c) => {
-                  const b = z.muenzen[c]
-                  const fehler = muenzFehler(c, b)
+                  const n = muenzAnzahl(z, c)
+                  const b = muenzBetrag(z, c)
+                  // frühere Betragseingabe, die nicht zur Stückelung passt
+                  const fehler = z.muenzStueck?.[c] === undefined && muenzFehler(c, z.muenzen[c])
                   return (
                     <tr key={c} className={fehler ? 'fehler' : ''}>
                       <td>{muenzLabel(c)}</td>
                       <td>
                         <BetragFeld
-                          wert={b}
-                          titel={`Betrag in ${muenzLabel(c)}-Münzen`}
-                          onSpeichern={(v) => set({ muenzen: { ...z.muenzen, [c]: v ?? 0 } })}
+                          ganzzahl
+                          wert={n}
+                          titel={`Anzahl ${muenzLabel(c)}-Münzen`}
+                          onSpeichern={(v) => set(muenzAnzahlSetzen(z, c, v))}
                         />
                       </td>
-                      <td className="gedimmt">{b ? (fehler ? '⚠ passt nicht' : Math.round((b * 100) / c)) : ''}</td>
+                      <td className="gedimmt" title={fehler ? 'früher als Betrag eingetragen – passt nicht zur Stückelung; bitte Anzahl eingeben' : undefined}>
+                        {b ? `${fehler ? '⚠ ' : ''}${euro(b)}` : ''}
+                      </td>
                     </tr>
                   )
                 })}
@@ -260,8 +268,8 @@ function Zaehlhilfe({ api }: { api: StoreApi }) {
         </div>
       ) : (
         <div className="hinweis zh-leer">
-          Eine Zählung wählen oder neu anlegen. Münzen werden als Betrag eingetragen (z. B. 84 € in 2-€-Münzen), Scheine als Anzahl
-          (z. B. 42 × 5 €).
+          Eine Zählung wählen oder neu anlegen. Münzen und Scheine werden als Anzahl eingetragen (z. B. 42 × 2 €, 42 × 5 €);
+          den Betrag rechnet die App aus.
         </div>
       )}
     </div>

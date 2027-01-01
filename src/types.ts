@@ -124,8 +124,10 @@ export interface Zaehlung {
   /** Aktionstag (bei art 'tag') */
   tag?: number
   bezeichnung?: string
-  /** Stückelung in Cent → Betrag in € */
+  /** Stückelung in Cent → Betrag in € (frühere Eingabe; gilt nur, wo muenzStueck fehlt) */
   muenzen: Record<string, number>
+  /** Stückelung in Cent → Anzahl Münzen (Eingabe seit 01.01.2027) */
+  muenzStueck?: Record<string, number>
   /** Schein in € → Anzahl */
   scheine: Record<string, number>
   /** Betrag ohne Stückelung (z. B. Scheck, bereits gezählt) */

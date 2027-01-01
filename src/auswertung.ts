@@ -37,8 +37,30 @@ export function muenzLabel(cent: number): string {
   return cent >= 100 ? `${cent / 100} €` : `${cent} ct`
 }
 
+/** Betrag einer Münzsorte: aus der Stückzahl, sonst (frühere Eingabe) der eingetragene Betrag */
+export function muenzBetrag(z: Zaehlung, cent: number): number {
+  const n = z.muenzStueck?.[cent]
+  return n !== undefined ? runden((n * cent) / 100) : (z.muenzen[cent] ?? 0)
+}
+
+/** Stückzahl einer Münzsorte; bei früherer Betragseingabe umgerechnet (undefined, wenn sie nicht aufgeht) */
+export function muenzAnzahl(z: Zaehlung, cent: number): number | undefined {
+  const n = z.muenzStueck?.[cent]
+  if (n !== undefined) return n || undefined
+  const b = z.muenzen[cent]
+  if (!b || muenzFehler(cent, b)) return undefined
+  return Math.round((b * 100) / cent)
+}
+
+/** Stückzahl eintragen: ersetzt eine frühere Betragseingabe dieser Sorte */
+export function muenzAnzahlSetzen(z: Zaehlung, cent: number, n: number | undefined): Pick<Zaehlung, 'muenzen' | 'muenzStueck'> {
+  const muenzen = { ...z.muenzen }
+  delete muenzen[cent]
+  return { muenzen, muenzStueck: { ...z.muenzStueck, [cent]: n ?? 0 } }
+}
+
 export function muenzSumme(z: Zaehlung): number {
-  return runden(MUENZEN.reduce((s, c) => s + (z.muenzen[c] ?? 0), 0))
+  return runden(MUENZEN.reduce((s, c) => s + muenzBetrag(z, c), 0))
 }
 
 export function scheinSumme(z: Zaehlung): number {

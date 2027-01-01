@@ -175,3 +175,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **01.01.2027 – 📌 als Ein/Aus-Knopf (Benutzer):** In jeder Planungszeile sichtbar; farbig = fest im angezeigten Abschnitt (`fest` mit tag/num, bei Teilabschnitt `teil: true`), grau = frei nach den Regeln. Gepinnte Besuche bleiben, wenn sich für andere Besuche des Abschnitts etwas ändert.
 
 - **01.01.2027 – App-Icon (Benutzer):** Icons aus dem Logo „Sternsinger Schattenriß“ (weißer Grund): pwa-192/512, maskable-512 mit Sicherheitszone, apple-touch-icon 180, favicon.png 64 (ersetzt favicon.svg).
+
+- **01.01.2027 – Münzen als Anzahl (Benutzer):** Zählhilfe nimmt auch bei Münzen die Stückzahl (`Zaehlung.muenzStueck`, Cent → Anzahl); Betrag wird berechnet. Frühere Betragseingaben in `muenzen` gelten weiter und werden als Anzahl angezeigt; passt ein alter Betrag nicht zur Stückelung, zeigt die Zeile ⚠ mit dem Betrag, bis eine Anzahl eingetragen wird (die ersetzt den alten Betrag dieser Sorte).
