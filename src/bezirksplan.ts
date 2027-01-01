@@ -23,6 +23,15 @@ export function abschnittLesen(s: string): { tag: number; num: number } | null {
   return { tag, num: m[2] ? Number(m[2]) : 0 }
 }
 
+/** Besuche unter einer Adresse: dieses Jahr > alle Jahre > 1 */
+export function anzahlBesuche(h: Pick<Haushalt, 'besucheFest'> | undefined, t: Pick<Teilnahme, 'besuche'> | undefined): number {
+  const n = t?.besuche ?? h?.besucheFest ?? 1
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1
+}
+
+/** Summe der Besuche eines Abschnitts (mehrere Besuche unter einer Adresse zählen einzeln) */
+export const besuchZahl = (a: { besuche: { anzahl?: number }[] }) => a.besuche.reduce((n, b) => n + (b.anzahl ?? 1), 0)
+
 /** Bezirk nach der dreistufigen Fallback-Hierarchie */
 export function effektiverBezirk(h: Haushalt, t: Teilnahme | undefined, strassen: Map<string, Strasse>): number | null {
   if (t?.bezirk !== undefined && t.bezirk !== null) return t.bezirk
@@ -105,8 +114,10 @@ export interface PlanBesuch {
   haushaltId: string
   /** geplante Zeit (Minuten, auch > 24 h) */
   min: number
-  /** Slots, die dieser Besuch belegt (1 + Puffer) */
+  /** Slots, die dieser Besuch belegt (Anzahl Besuche + Puffer) */
   slots: number
+  /** Besuche unter dieser Adresse (Standard 1) */
+  anzahl: number
   anker: boolean
   /** Lücke (> 0) bzw. Überlappung (< 0) in Minuten vor dieser Ankerzeit */
   abweichung?: number
@@ -151,10 +162,15 @@ export function ordnen(ids: string[], gespeichert: string[] | undefined): string
 }
 
 /** Zeiten innerhalb eines Abschnitts aus Ankerzeiten (relativ, wenn keine) */
-export function abschnittsZeiten(ids: string[], tMap: Map<string, Teilnahme>): { besuche: PlanBesuch[]; terminiert: boolean } {
-  const slots = ids.map((id) => Math.max(0, 1 + (tMap.get(id)?.puffer ?? 0)))
+export function abschnittsZeiten(
+  ids: string[],
+  tMap: Map<string, Teilnahme>,
+  anzahl: (id: string) => number = () => 1,
+): { besuche: PlanBesuch[]; terminiert: boolean } {
+  // mehrere Besuche unter einer Adresse belegen je einen Slot
+  const slots = ids.map((id) => Math.max(0, anzahl(id) + (tMap.get(id)?.puffer ?? 0)))
   // eine negative Pufferzeit darf den Besuch selbst nicht auslöschen, wirkt aber auf den Abstand
-  const schritt = ids.map((id) => 1 + (tMap.get(id)?.puffer ?? 0))
+  const schritt = ids.map((id) => anzahl(id) + (tMap.get(id)?.puffer ?? 0))
   const offset: number[] = []
   let o = 0
   for (let i = 0; i < ids.length; i++) {
@@ -166,7 +182,7 @@ export function abschnittsZeiten(ids: string[], tMap: Map<string, Teilnahme>): {
     return a ? minuten(a) : null
   })
   const ankerIdx = ankerMin.map((a, i) => (a !== null ? i : -1)).filter((i) => i >= 0)
-  const besuche: PlanBesuch[] = ids.map((haushaltId, i) => ({ haushaltId, min: offset[i], slots: slots[i], anker: ankerMin[i] !== null }))
+  const besuche: PlanBesuch[] = ids.map((haushaltId, i) => ({ haushaltId, min: offset[i], slots: slots[i], anzahl: anzahl(haushaltId), anker: ankerMin[i] !== null }))
   if (!ankerIdx.length) return { besuche, terminiert: false }
   let vorher = -1
   for (let i = 0; i < ids.length; i++) {
@@ -191,6 +207,7 @@ export function berechnePlan(
   tMap: Map<string, Teilnahme>,
   strassen: Map<string, Strasse>,
 ): PlanErgebnis {
+  const hById = new Map(haushalte.map((h) => [h.id, h]))
   const bezirkVon = new Map<string, number | null>()
   const mitglieder = new Map<number, string[]>()
   const nichtEinplanbar: string[] = []
@@ -262,7 +279,7 @@ export function berechnePlan(
       const [bez, t, num] = key.split('.').map(Number)
       if (t !== tag) continue
       const geordnet = ordnen(ids, bp.reihenfolge[key])
-      const { besuche, terminiert } = abschnittsZeiten(geordnet, tMap)
+      const { besuche, terminiert } = abschnittsZeiten(geordnet, tMap, (id) => anzahlBesuche(hById.get(id), tMap.get(id)))
       const start = besuche.length ? besuche[0].min : 0
       const letzter = besuche[besuche.length - 1]
       const ende = letzter ? letzter.min + Math.max(1, letzter.slots) * SLOT : start

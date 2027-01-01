@@ -155,8 +155,10 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
     }
   }
 
-  const anzahlBesucht = stationen.filter((s) => erledigt(s) && s.t.besucht!.art !== 'nicht_da').length
-  const anzahlNichtDa = stationen.filter((s) => erledigt(s) && s.t.besucht!.art === 'nicht_da').length
+  // gezählt werden Besuche (mehrere Besuche unter einer Adresse einzeln)
+  const zahl = (l: Station[]) => l.reduce((n, s) => n + (s.b.anzahl ?? 1), 0)
+  const anzahlBesucht = zahl(stationen.filter((s) => erledigt(s) && s.t.besucht!.art !== 'nicht_da'))
+  const anzahlNichtDa = zahl(stationen.filter((s) => erledigt(s) && s.t.besucht!.art === 'nicht_da'))
 
   // Besuchszeit im 5-Minuten-Raster (genügt und ist übersichtlicher)
   const fuenf = (m: number) => Math.round(m / 5) * 5
@@ -314,7 +316,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
           ))}
         </div>
         <span className="tour-stand">
-          {anzahlBesucht} besucht{anzahlNichtDa > 0 && ` · ${anzahlNichtDa} niemand da`} · {stationen.length - anzahlBesucht - anzahlNichtDa} offen
+          {anzahlBesucht} besucht{anzahlNichtDa > 0 && ` · ${anzahlNichtDa} niemand da`} · {zahl(stationen) - anzahlBesucht - anzahlNichtDa} offen
           {naechste >= 0 && (
             <>
               {' '}
@@ -411,7 +413,10 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                   {bs ? <span className="tl-ist">{bs.zeit}</span> : uhrzeit(p)}
                   {ausserhalb && <span className="warn"> ⚠ {p < fenster(s.t.mitgeteilt!)[0] ? 'früh' : 'spät'}</span>}
                 </span>
-                <span className="tl-name" title={anzeigeName(s.h)}>{anzeigeName(s.h)}</span>
+                <span className="tl-name" title={anzeigeName(s.h)}>
+                  {(s.b.anzahl ?? 1) > 1 && <span className="mehrfach" title={`${s.b.anzahl} Besuche unter dieser Adresse`}>{s.b.anzahl}×</span>}
+                  {anzeigeName(s.h)}
+                </span>
                 <span className="tl-adr"><MitteKuerzen text={adresse(s.h, ortsKuerzel)} /></span>
                 <span className="tl-tel" onClick={(e) => e.stopPropagation()}>
                   {telefonNummern(s.h.mobil || s.h.telefon, aktion.vorwahl)

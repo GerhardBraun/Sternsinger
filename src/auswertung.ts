@@ -1,4 +1,5 @@
 import type { StoreApi } from './App'
+import { anzahlBesuche } from './bezirksplan'
 import type { Buchung, Haushalt, Spende, Teilnahme, ZaehlArt, Zaehlung } from './types'
 
 /** Münzen in Cent, Scheine in € – absteigend wie auf dem Zählbrett */
@@ -224,7 +225,16 @@ export interface Ergebnis {
   sammelergebnis: number
 }
 
-export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: number[], buchungen: Buchung[] = []): Ergebnis {
+export function ergebnis(
+  zaehlungen: Zaehlung[],
+  teilnahmen: Teilnahme[],
+  tage: number[],
+  buchungen: Buchung[] = [],
+  haushalte: Haushalt[] = [],
+): Ergebnis {
+  // mehrere Besuche unter einer Adresse zählen einzeln
+  const hMap = new Map(haushalte.map((h) => [h.id, h]))
+  const zahl = (l: Teilnahme[]) => l.reduce((n, t) => n + anzahlBesuche(hMap.get(t.haushaltId), t), 0)
   const aktiv = zaehlungen.filter((z) => !z.geloescht)
   const summe = (f: (z: Zaehlung) => boolean) => runden(aktiv.filter(f).reduce((s, z) => s + zaehlSumme(z), 0))
   const alleTage = [...new Set([...tage, ...aktiv.filter((z) => z.art === 'tag' && z.tag).map((z) => z.tag!)])].sort((a, b) => a - b)
@@ -232,8 +242,8 @@ export function ergebnis(zaehlungen: Zaehlung[], teilnahmen: Teilnahme[], tage: 
     tag,
     bar: summe((z) => z.art === 'tag' && z.tag === tag),
     zaehlungen: aktiv.filter((z) => z.art === 'tag' && z.tag === tag).length,
-    besuche: teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art !== 'nicht_da').length,
-    nichtDa: teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art === 'nicht_da').length,
+    besuche: zahl(teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art !== 'nicht_da')),
+    nichtDa: zahl(teilnahmen.filter((t) => t.besucht?.tag === tag && t.besucht.art === 'nicht_da')),
   }))
   // Überweisungen: Gutschriften aus dem Kontoauszug, dazu von Hand erfasste Überweisungen von Familien ohne zugeordnete Gutschrift
   const bank = buchungen.filter((b) => !b.ausgeschlossen)

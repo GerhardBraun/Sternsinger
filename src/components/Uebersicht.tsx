@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import type { StoreApi } from '../App'
 import { adresse, anzeigeName, ortsNamen, TAG_LABEL, wochentag } from '../logic'
 import { konflikte, uhrzeit } from '../plan'
+import { besuchZahl } from '../bezirksplan'
 import { Kontakt } from './Bezirksplanung'
 
 /** Mehrspaltige Übersicht über alle Tage (aus der regelbasierten Planung berechnet, nur Anzeige) */
@@ -24,7 +25,7 @@ export default function Uebersicht({ api, onHandplanung }: { api: StoreApi; onHa
       </div>
       <div className="planung">
         {erg.tage.map((t) => {
-          const anzahl = t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)
+          const anzahl = t.abschnitte.reduce((n, a) => n + besuchZahl(a), 0)
           const ende = t.abschnitte.length ? t.abschnitte[t.abschnitte.length - 1].ende : 0
           const start = t.abschnitte.length ? t.abschnitte[0].start : 0
           return (
@@ -50,7 +51,7 @@ export default function Uebersicht({ api, onHandplanung }: { api: StoreApi; onHa
                         {a.key} · {orte.get(hMap.get(a.besuche[0]?.haushaltId)?.ort ?? '') ?? ''}
                       </span>
                       <span className="g-info">
-                        {uhrzeit(a.start)}–{uhrzeit(a.ende)} · {a.besuche.length}
+                        {uhrzeit(a.start)}–{uhrzeit(a.ende)} · {besuchZahl(a)}
                       </span>
                     </div>
                     {a.besuche.map((b) => {

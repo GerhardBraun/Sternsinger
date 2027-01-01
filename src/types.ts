@@ -24,6 +24,8 @@ export interface Haushalt {
   bezirk: number | null
   /** feste Zuordnung zu einem Bezirk für alle Jahre (Stufe 2, „Bezirk(0)“) */
   bezirkFest?: number | null
+  /** Anzahl Besuche unter dieser Adresse (alle Jahre; Standard 1) */
+  besucheFest?: number
   telefon: string
   /** Mobilnummer (für WhatsApp, falls vorhanden) */
   mobil?: string
@@ -86,6 +88,8 @@ export interface Teilnahme {
   puffer?: number
   /** protokollierte Besuchszeit (tatsächlich erfolgt) */
   besucht?: { tag: number; zeit: string; erfasst: number; art?: 'besucht' | 'nicht_da' }
+  /** Anzahl Besuche unter dieser Adresse nur in diesem Jahr (vor besucheFest) */
+  besuche?: number
   /** persönlich zugeordnete Spende (Quittungsbitte oder Überweisung) */
   spende?: Spende
   /** letzte Änderung an besucht/spende (auch Zurücknehmen) – beim Abgleich gewinnen die jüngeren Tourdaten */

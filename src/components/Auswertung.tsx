@@ -745,10 +745,10 @@ function FamilieFeld({
 /* ---------------- Ergebnis ---------------- */
 
 function ErgebnisAnsicht({ api }: { api: StoreApi }) {
-  const { aktion, zaehlungen, teilnahmen, buchungen } = api.store
+  const { aktion, zaehlungen, teilnahmen, buchungen, haushalte } = api.store
   const e = useMemo(
-    () => ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag), buchungen),
-    [zaehlungen, teilnahmen, aktion.tage, buchungen],
+    () => ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag), buchungen, haushalte),
+    [zaehlungen, teilnahmen, aktion.tage, buchungen, haushalte],
   )
   const barSumme = e.tage.reduce((s, t) => s + t.bar, 0)
   const besuche = e.tage.reduce((s, t) => s + t.besuche, 0)
@@ -833,16 +833,16 @@ function ErgebnisAnsicht({ api }: { api: StoreApi }) {
 type Zeile = { label: string; wert: (k: Kennzahlen) => number | undefined; art?: 'summe' | 'gesamt' | 'gedimmt'; anzahl?: boolean }
 
 function Vergleich({ api }: { api: StoreApi }) {
-  const { aktion, zaehlungen, teilnahmen, buchungen, vorjahre } = api.store
+  const { aktion, zaehlungen, teilnahmen, buchungen, vorjahre, haushalte } = api.store
   const [meldung, setMeldung] = useState<{ text: string; fehler?: boolean } | null>(null)
   const [anzahl, setAnzahl] = useState(() => Number(localStorage.getItem('sternsinger.vergleichJahre') ?? 10))
   const aktuell = useMemo(
     () =>
       kennzahlenAktuell(
         aktion.jahr,
-        ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag), buchungen),
+        ergebnis(zaehlungen, teilnahmen, aktion.tage.filter((d) => d.aktiv).map((d) => d.tag), buchungen, haushalte),
       ),
-    [aktion, zaehlungen, teilnahmen, buchungen],
+    [aktion, zaehlungen, teilnahmen, buchungen, haushalte],
   )
   const alle = useMemo(
     () => [...vorjahre.filter((v) => v.jahr !== aktion.jahr).map(kennzahlenVorjahr), aktuell].sort((a, b) => a.jahr - b.jahr),

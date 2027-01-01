@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { StoreApi } from '../App'
-import { abschnittKey, besuchsTage, effektiverBezirk, tagAusgeschlossen, tagNum, type Abschnitt, type PlanErgebnis } from '../bezirksplan'
+import { abschnittKey, besuchZahl, besuchsTage, effektiverBezirk, tagAusgeschlossen, tagNum, type Abschnitt, type PlanErgebnis } from '../bezirksplan'
 import {
   adresse,
   anzeigeName,
@@ -301,6 +301,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     const k = konflikte(h, t, a.tag, b.min, 1)
     const istOffen = offen === h.id
     const fest = t.fest && t.fest.tag === a.tag && t.fest.num === a.num
+    const mehrfach = (b.anzahl ?? 1) > 1
     return (
       <Fragment key={h.id}>
         {markierung(b.abweichung)}
@@ -312,7 +313,10 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             {uhrzeit(b.min)}
           </span>
           <span className="punkt" />
-          <span className="bp-name" title={anzeigeName(h)}>{anzeigeName(h)}</span>
+          <span className="bp-name" title={mehrfach ? `${anzeigeName(h)} – ${b.anzahl} Besuche unter dieser Adresse` : anzeigeName(h)}>
+            {mehrfach && <span className="mehrfach">{b.anzahl}×</span>}
+            {anzeigeName(h)}
+          </span>
           <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
           <Kontakt h={h} vorwahl={aktion.vorwahl} waSpalte />
           <ZeitFeld
@@ -489,7 +493,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           {bezirkOrt.get(a.bez) ?? '?'} · Bezirk {a.bez}
         </span>
         <span className="g-info" title={a.terminiert ? 'Zeitrahmen aus Ankerzeiten' : 'ohne Ankerzeit: nur Dauer, angehängt'}>
-          {uhrzeit(a.start)}–{uhrzeit(a.ende)} · {a.besuche.length} Besuche · {dauer(a.ende - a.start)}
+          {uhrzeit(a.start)}–{uhrzeit(a.ende)} · {besuchZahl(a)} Besuche · {dauer(a.ende - a.start)}
           {!a.terminiert && ' (angehängt)'}
         </span>
         <span className="vd" title="Besuchstage des Bezirks (visitDays)">
@@ -509,7 +513,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
   }
 
   const tageSichtbar = erg.tage.filter((t) => tagFilter === 'alle' || t.tag === tagFilter)
-  const gesamt = erg.tage.reduce((n, t) => n + t.abschnitte.reduce((m, a) => m + a.besuche.length, 0), 0)
+  const gesamt = erg.tage.reduce((n, t) => n + t.abschnitte.reduce((m, a) => m + besuchZahl(a), 0), 0)
 
   return (
     <div className="bezirksplanung">
@@ -560,7 +564,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
           </button>
           {erg.tage.map((t) => (
             <button key={t.tag} className={tagFilter === t.tag ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter(t.tag)}>
-              {TAG_LABEL(t.tag)} ({t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)})
+              {TAG_LABEL(t.tag)} ({t.abschnitte.reduce((n, a) => n + besuchZahl(a), 0)})
             </button>
           ))}
         </div>
@@ -580,7 +584,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         </select>
         {bezFilter !== 'alle' && (
           <span className="gedimmt bez-info" title="Abschnitte dieses Bezirks (Besuche)">
-            {erg.tage.flatMap((d) => d.abschnitte.filter((a) => a.bez === bezFilter)).map((a) => `${a.key} (${a.besuche.length})`).join(' · ') || 'keine Abschnitte'}
+            {erg.tage.flatMap((d) => d.abschnitte.filter((a) => a.bez === bezFilter)).map((a) => `${a.key} (${besuchZahl(a)})`).join(' · ') || 'keine Abschnitte'}
           </span>
         )}
         <span className="gedimmt">
@@ -645,7 +649,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
         const d = aktion.tage.find((x) => x.tag === t.tag)
         const gefiltert = t.abschnitte.filter((a) => bezPasst(a.bez))
         if (bezFilter !== 'alle' && !gefiltert.length) return null
-        const anzahl = t.abschnitte.reduce((n, a) => n + a.besuche.length, 0)
+        const anzahl = t.abschnitte.reduce((n, a) => n + besuchZahl(a), 0)
         const ende = t.abschnitte.length ? t.abschnitte[t.abschnitte.length - 1].ende : 0
         return (
           <section key={t.tag} className="bp-tag">

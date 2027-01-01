@@ -1,4 +1,5 @@
 import type { StoreApi } from '../App'
+import { anzahlBesuche } from '../bezirksplan'
 import { codeText, historienJahre, STATUS_REIHE, strassenAnzeige, TAG_LABEL } from '../logic'
 import { STATUS_LABEL, type Haushalt, type Teilnahme, type Zeitangabe } from '../types'
 import { Feld, Haken } from './Feld'
@@ -139,6 +140,24 @@ export function KontaktEditor({
           label={`Bezirk nur ${aktion.jahr}${bezirkEff !== undefined ? ` · gilt: ${bezirkEff ?? '–'}` : ''}`}
           wert={t.bezirk === undefined || t.bezirk === null ? '' : String(t.bezirk)}
           onSpeichern={(v) => setT({ bezirk: v === '' ? null : Number(v) || null })}
+        />
+        <Feld
+          label="Besuche an der Adresse (alle Jahre)"
+          wert={h.besucheFest ? String(h.besucheFest) : ''}
+          platzhalter="1"
+          onSpeichern={(v) => {
+            const n = Math.floor(Number(v))
+            setH({ besucheFest: v === '' || !(n > 1) ? undefined : n })
+          }}
+        />
+        <Feld
+          label={`Besuche nur ${aktion.jahr} · gilt: ${anzahlBesuche(h, t)}`}
+          wert={t.besuche ? String(t.besuche) : ''}
+          platzhalter={String(h.besucheFest ?? 1)}
+          onSpeichern={(v) => {
+            const n = Math.floor(Number(v))
+            setT({ besuche: v === '' || !(n >= 1) ? undefined : n })
+          }}
         />
         <Feld label="Telefon" typ="tel" wert={h.telefon} onSpeichern={(v) => setH({ telefon: v })} />
         <Feld label="Mobil" typ="tel" wert={h.mobil ?? ''} onSpeichern={(v) => setH({ mobil: v })} />

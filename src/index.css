@@ -1742,3 +1742,12 @@ label.knopf.mini {
     text-align: right;
   }
 }
+.mehrfach {
+  color: #111;
+  background: var(--gold);
+  border-radius: 3px;
+  padding: 0 0.25em;
+  margin-right: 0.3em;
+  font-weight: 700;
+  font-size: 0.9em;
+}
