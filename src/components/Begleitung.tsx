@@ -6,6 +6,7 @@ import {
   anzeigeName,
   leereTeilnahme,
   ortsNamen,
+  strassenAnzeige,
   TAG_LABEL,
   telefonNummern,
   waNummer,
@@ -16,7 +17,9 @@ import {
 import { fenster, liegtImFenster, viertel } from '../mitteilung'
 import { minuten, uhrzeit } from '../plan'
 import type { Haushalt, Teilnahme } from '../types'
-import { ZeitenEditor } from './Editoren'
+import { KontaktEditor, ZeitenEditor } from './Editoren'
+import SpendeEditor from './SpendeEditor'
+import { spendeKurz } from '../auswertung'
 import MitteilungEingabe from './MitteilungEingabe'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
@@ -68,6 +71,10 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   const hMap = useMemo(() => new Map(haushalte.map((h) => [h.id, h])), [haushalte])
   const tMap = useMemo(() => new Map(teilnahmen.map((t) => [t.haushaltId, t])), [teilnahmen])
   const ortsKuerzel = useMemo(() => new Set(ortsNamen(strassen).keys()), [strassen])
+  const strassenOptionen = useMemo(
+    () => strassen.map((s) => `${strassenAnzeige(s.name, ortsKuerzel)} (${s.ortName})`).sort((a, b) => a.localeCompare(b, 'de')),
+    [strassen, ortsKuerzel],
+  )
   const bezirkOrt = useMemo(() => {
     const m = new Map<number, string>()
     for (const s of strassen) if (s.bezirk && !m.has(s.bezirk)) m.set(s.bezirk, s.ortName || s.ort)
@@ -262,16 +269,26 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
           </div>
         )}
         {offen === h.id && (
-          <details className="tk-protokoll">
-            <summary>Wunsch- und Ausschlusszeiten {zeitenKurz(t) && `(${zeitenKurz(t)})`}</summary>
-            <ZeitenEditor api={api} h={h} t={t} />
-          </details>
-        )}
-        {offen === h.id && (
-          <details className="tk-protokoll">
-            <summary>Notiz / Kommunikationsprotokoll</summary>
-            <FamilienProtokoll api={api} haushaltId={h.id} />
-          </details>
+          <>
+            <details className="tk-protokoll">
+              <summary>
+                Kommunikationsprotokoll ({api.store.protokoll.filter((x) => x.haushaltId === h.id && !x.geloescht).length})
+              </summary>
+              <FamilienProtokoll api={api} haushaltId={h.id} />
+            </details>
+            <details className="tk-protokoll">
+              <summary>Wunsch- und Ausschlusszeiten{zeitenKurz(t) ? ` (${zeitenKurz(t)})` : ''}</summary>
+              <ZeitenEditor api={api} h={h} t={t} />
+            </details>
+            <details className="tk-protokoll">
+              <summary>Kontaktdaten</summary>
+              <KontaktEditor api={api} h={h} t={t} ortsKuerzel={ortsKuerzel} strassenListeId="strassen-liste-tour" />
+            </details>
+            <details className="tk-protokoll">
+              <summary>Spende{t.spende ? ` (${spendeKurz(t.spende)})` : ''}</summary>
+              <SpendeEditor api={api} t={t} />
+            </details>
+          </>
         )}
       </div>
     )
@@ -280,6 +297,11 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   let letzterAbschnitt = ''
   return (
     <div className="begleitung">
+      <datalist id="strassen-liste-tour">
+        {strassenOptionen.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
       <div className="klebt tour-oben">
       <div className="tour-leiste">
         <div className="segment">

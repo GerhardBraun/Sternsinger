@@ -22,7 +22,7 @@ import type { Haushalt, Teilnahme } from '../types'
 import MitteilungEingabe from './MitteilungEingabe'
 import { KontaktEditor, StatusWahl, ZeitenEditor } from './Editoren'
 import SpendeEditor from './SpendeEditor'
-import { euro } from '../auswertung'
+import { spendeKurz } from '../auswertung'
 import { FamilienProtokoll } from './Protokoll'
 import ZeitFeld from './ZeitFeld'
 import { useHoeheAlsVariable } from '../hoehe'
@@ -395,10 +395,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             </details>
             <details className="p-reihe-details">
               <summary>
-                Spende
-                {t.spende
-                  ? ` (${t.spende.betrag !== undefined ? euro(t.spende.betrag) : 'Betrag offen'}${t.spende.art === 'ueberweisung' ? ', Überweisung' : ''}${t.spende.quittung ? (t.spende.ausgestellt ? ', Quittung ausgestellt' : ', Quittung erbeten') : ''})`
-                  : ''}
+                Spende{t.spende ? ` (${spendeKurz(t.spende)})` : ''}
               </summary>
               <SpendeEditor api={api} t={t} />
             </details>

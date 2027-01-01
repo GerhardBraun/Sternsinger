@@ -260,3 +260,15 @@ export function spendeSetzen(api: StoreApi, t: Teilnahme, s: Spende | undefined)
   api.setTeilnahme({ ...t, spende: s, tourGeaendert: jetzt, geaendert: jetzt })
 }
 
+
+/** Kurzfassung für Überschriften: „50,00 €, Überweisung, Quittung erbeten“ */
+export function spendeKurz(s: Spende | undefined): string {
+  if (!s) return ''
+  return [
+    s.betrag !== undefined ? euro(s.betrag) : 'Betrag offen',
+    s.art === 'ueberweisung' ? 'Überweisung' : '',
+    s.quittung ? (s.ausgestellt ? 'Quittung ausgestellt' : 'Quittung erbeten') : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
