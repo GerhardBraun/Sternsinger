@@ -338,15 +338,19 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             {(t.puffer ?? 0) !== 0 && <span className="gedimmt"> {t.puffer! > 0 ? '+' : ''}{t.puffer! * 10}′</span>}
           </span>
           <span className="bp-knoepfe" onClick={(e) => e.stopPropagation()}>
-            {/* ⚠ und 📌 behalten ihren Platz, auch wenn sie nicht angezeigt werden */}
+            {/* ⚠ behält seinen Platz; 📌 ist ein Ein/Aus-Knopf (farbig = fest, grau = frei) */}
             <span className={k.length ? 'warn' : 'warn unsichtbar'} title={k.join('\n')}>
               ⚠
             </span>
             <button
-              className={fest ? 'mini' : 'mini unsichtbar'}
-              title="fest eingeordnet – Festlegung lösen"
-              tabIndex={fest ? 0 : -1}
-              onClick={() => fest && setT(t, { fest: undefined })}
+              className={fest ? 'mini pin an' : 'mini pin aus'}
+              aria-pressed={!!fest}
+              title={
+                fest
+                  ? `fest in ${abschnittKey(a.bez, a.tag, a.num)} eingeordnet – Klick löst die Festlegung`
+                  : `in ${abschnittKey(a.bez, a.tag, a.num)} festlegen – wird dann nicht mehr nach den Regeln verlegt`
+              }
+              onClick={() => setT(t, { fest: fest ? undefined : a.num > 0 ? { tag: a.tag, num: a.num, teil: true } : { tag: a.tag, num: 0 } })}
             >
               📌
             </button>
@@ -750,7 +754,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       )}
       <p className="hinweis">
         Ankerzeit als Kürzel: 42 = 14:20 · 96 = 20:00 · 352 = 3.1. 15:20 (dreistellig = in den Abschnitt dieses Tages; jede Ankerzeit hält ihren Tag fest; ohne weitere Ankerzeit wird gefragt: ganzer Abschnitt oder nur dieser Besuch – am selben Tag dann in einen Teilabschnitt .1, .2 …; ⊖ führt von dort in den Hauptabschnitt zurück).
-        Auswahl neben der Ankerzeit = Abschnitt TAG.NUM (bestehende Abschnitte des Bezirks oder „neu …“) · Sortierleiste links: Reihenfolge der Abschnitte je Tag (↑/↓ oder ziehen; Abschnitte ohne Ankerzeit schließen an den vorigen an) · ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 fest eingeordnet · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
+        Auswahl neben der Ankerzeit = Abschnitt TAG.NUM (bestehende Abschnitte des Bezirks oder „neu …“) · Sortierleiste links: Reihenfolge der Abschnitte je Tag (↑/↓ oder ziehen; Abschnitte ohne Ankerzeit schließen an den vorigen an) · ⊖ hier herausnehmen · ⊕ hier einordnen · 📌 Ein/Aus: farbig = fest in diesem Abschnitt, grau = frei nach den Regeln · Kopfknöpfe 1 2 3 … = Besuchstage des Bezirks.
       </p>
     </div>
   )
