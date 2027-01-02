@@ -74,13 +74,15 @@ export function Kontakt({ h, vorwahl, waSpalte = false }: { h: Haushalt; vorwahl
 
 export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const { aktion, haushalte, teilnahmen, strassen, bezirksplan: bp } = api.store
-  // Standard beim Öffnen: ab heute (vor der Aktion alle Tage, danach keiner)
-  const [tagFilter, setTagFilter] = useState<number | 'alle' | 'ab_heute'>('ab_heute')
+  // Standard beim Öffnen: ab heute (vor der Aktion also alle Tage); nach dem letzten Aktionstag: alle Tage
   const heuteTag = useMemo(() => {
     const d = new Date()
     if (d.getFullYear() === aktion.jahr && d.getMonth() === 0) return d.getDate()
     return d.getFullYear() < aktion.jahr ? 0 : 99
   }, [aktion.jahr])
+  const [tagFilter, setTagFilter] = useState<number | 'alle' | 'ab_heute'>(() =>
+    heuteTag > Math.max(0, ...aktion.tage.filter((d) => d.aktiv).map((d) => d.tag)) ? 'alle' : 'ab_heute',
+  )
   const [suche, setSuche] = useState('')
   const [offen, setOffenRoh] = useState<string | null>(null)
 
