@@ -840,7 +840,7 @@ table.protokoll td {
   display: grid;
   /* Zeit · Punkt · Name · Adresse · WhatsApp/E-Mail · Festnetz · Mobil · mitgeteilt · letztes Mal · Anker · Abschnitt · WAZ · Knöpfe */
   /* Name und Anschrift mit Höchstbreite (em = Schriftgröße der Zeile); Telefon- und Zeitspalten fest */
-  grid-template-columns: 2.7rem 0.55rem minmax(5rem, 10.8em) minmax(5rem, 11.9em) 2.3em 8em 7.8em 7.6em 5.8em 3.6rem 3.4rem minmax(4rem, 1fr) auto;
+  grid-template-columns: 2.7rem 0.55rem minmax(5rem, 10.8em) minmax(5rem, 11.9em) 2.3em 8em 8.6em 7.6em 5.8em 3.6rem 3.4rem minmax(4rem, 1fr) auto;
   gap: 0.4rem;
   align-items: center;
   padding: 0.1rem 0.5rem;
@@ -1243,7 +1243,7 @@ button.tk-nichtda {
   /* Name/Anschrift mit Höchstbreite wie in der Planung; übriger Platz geht an die Telefonspalte */
   /* mitgeteilt: feste Breite für „✉ 10:45–11:15“ */
   /* Plan · vorauss.+früh/spät · Name · Anschrift · Festnetz · Mobil · mitgeteilt · Status */
-  grid-template-columns: 2.9rem 7.4em minmax(0, 10.8em) minmax(0, 11.9em) 8em 7.8em 8.6em 3.6rem;
+  grid-template-columns: 2.9rem 7.4em minmax(0, 10.8em) minmax(0, 11.9em) 8em 8.6em 8.6em 3.6rem;
   gap: 0.45rem;
   font-size: 14px;
   align-items: center;
@@ -1311,7 +1311,7 @@ button.tk-nichtda {
 }
 .tl-kopfzeile {
   cursor: default;
-  font-size: 11px;
+  /* Schriftgröße der Zeilen behalten, damit die em-Spaltenbreiten übereinstimmen */
   color: #888;
   padding-top: 0;
   padding-bottom: 0.15rem;
@@ -1840,7 +1840,7 @@ label.knopf.mini {
 /* iPad hochkant: Anschrift in zweiter Zeile unter dem Namen */
 @media (min-width: 761px) and (max-width: 900px) {
   .tl-zeile {
-    grid-template-columns: 2.9rem 7.4em minmax(0, 1fr) 8em 7.8em 8.6em 3.6rem;
+    grid-template-columns: 2.9rem 7.4em minmax(0, 1fr) 8em 8.6em 8.6em 3.6rem;
     row-gap: 0;
   }
   .tl-zeile > span {
@@ -1854,4 +1854,8 @@ label.knopf.mini {
   .tl-kopfzeile > span:nth-child(4) {
     display: none;
   }
+}
+
+.tl-kopfzeile > span {
+  font-size: 11px;
 }

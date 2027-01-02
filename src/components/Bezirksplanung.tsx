@@ -105,7 +105,7 @@ export function ZeilenInfo({ h, t, vorwahl, tag }: { h: Haushalt; t: Teilnahme; 
         ))}
       </span>
       <span className="bp-mobil" title={h.mobil ? `Mobil ${telefonAnzeige(h.mobil, vorwahl)}` : undefined}>
-        {h.mobil && <a href={telLink(h.mobil, vorwahl)}>📱{telefonAnzeige(h.mobil, vorwahl)}</a>}
+        {h.mobil && <a href={telLink(h.mobil, vorwahl)}>{telefonAnzeige(h.mobil, vorwahl)}</a>}
       </span>
       <span className={m ? 'bp-mit' : 'bp-mit leer'} title={m ? `mitgeteilt: ${mitteilungText(m)}` : 'noch keine Zeit mitgeteilt'}>
         {mitText}

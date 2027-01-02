@@ -193,3 +193,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **02.01.2027 – Planung nach der Aktion (Benutzer):** Nach dem letzten aktiven Aktionstag öffnet die Planung mit „alle Tage“. Übertragung: Aktionstage (aktiv, Beginn) gehen als `aktion` mit; beim Einlesen gewinnt der jüngere Stand als Ganzes (geprüft).
 
 - **02.01.2027 – Spalten Planung/Tour (Benutzer):** Planungszeile: Zeit · Name (max.) · Anschrift (max.) · WhatsApp/E-Mail · Festnetz (8em) · Mobil (7.8em) · mitgeteilt (7.6em, „✉ 10:45–11:15“, anderer Tag in Klammern) · letztes Mal (5.8em, letzter Besuch der Vorjahre, Jahr im Tooltip) · Anker · Abschnitt · WAZ · Knöpfe (`ZeilenInfo`, in `.bp-info` mit display: contents). Tour: Festnetz und Mobil getrennt (8em / 7.8em), weitere Festnetznummern als „+1“-Link; iPad hochkant (761–900 px): Anschrift in zweiter Zeile unter dem Namen.
+
+- **02.01.2027 – Mobilspalte, Tour-Überschriften (Benutzer):** Mobilnummer ohne 📱, Spalte 8.6em (auch „+49 171 23456789“ passt) in Planung und Tour. Tour-Kopfzeile mit der Schriftgröße der Zeilen (nur der Text 11 px), damit die em-Spalten genau übereinanderstehen.

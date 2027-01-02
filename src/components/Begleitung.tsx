@@ -430,7 +430,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                   ))}
                 </span>
                 <span className="tl-mobil" onClick={(e) => e.stopPropagation()}>
-                  {s.h.mobil && <a href={telLink(s.h.mobil, aktion.vorwahl)}>📱{telefonAnzeige(s.h.mobil, aktion.vorwahl)}</a>}
+                  {s.h.mobil && <a href={telLink(s.h.mobil, aktion.vorwahl)} title="Mobil">{telefonAnzeige(s.h.mobil, aktion.vorwahl)}</a>}
                 </span>
                 <span className={`tl-mit ${ausserhalb ? 'warn' : 'gedimmt'}`} title="mitgeteilt">
                   {s.t.mitgeteilt
