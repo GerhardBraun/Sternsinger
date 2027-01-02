@@ -42,6 +42,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
   const [status, setStatus] = useState<StatusFilter>('alle')
   const [gestrichene, setGestrichene] = useState(false)
   const [besuchte, setBesuchte] = useState(false)
+  const [ohneBesuch, setOhneBesuch] = useState(false)
   const [offen, setOffen] = useState<string | null>(null)
   const [neuId, setNeuId] = useState<string | null>(null)
   const [ansicht, setAnsichtRoh] = useState<'bezirke' | 'tabelle'>(
@@ -84,6 +85,8 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
       .filter((h) => gestrichene || !h.gestrichen || h.id === neuId)
       // Besuchte standardmäßig ausblenden (außer beim Filter „besucht“)
       .filter((h) => besuchte || status === 'besucht' || tMap.get(h.id)?.status !== 'besucht')
+      // Familien ohne Besuch (0 Besuche, z. B. nur Überweisung) standardmäßig ausblenden
+      .filter((h) => ohneBesuch || h.id === neuId || anzahlBesuche(h, tMap.get(h.id)) > 0)
       .filter((h) => ort === 'alle' || h.ort === ort)
       .filter((h) => status === 'alle' || (tMap.get(h.id)?.status ?? 'offen') === status)
       .filter(
@@ -92,7 +95,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
           suchText(`${h.name} ${h.vorname} ${strassenAnzeige(h.strasse, ortsKuerzel)} ${h.telefon}`).includes(q),
       )
       .sort((a, b) => (bezVon(a) ?? 999) - (bezVon(b) ?? 999) || haushaltVergleich(a, b))
-  }, [aktive, suche, ort, status, gestrichene, besuchte, tMap, ortsKuerzel, neuId, bezVon])
+  }, [aktive, suche, ort, status, gestrichene, besuchte, ohneBesuch, tMap, ortsKuerzel, neuId, bezVon])
 
   const tabelle = useMemo(() => {
     const wert = (h: Haushalt): string | number => {
@@ -217,6 +220,10 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
         <label className="haken">
           <input type="checkbox" checked={besuchte} onChange={(e) => setBesuchte(e.target.checked)} />
           besuchte
+        </label>
+        <label className="haken" title="Familien mit 0 Besuchen an der Adresse (z. B. nur Überweisung)">
+          <input type="checkbox" checked={ohneBesuch} onChange={(e) => setOhneBesuch(e.target.checked)} />
+          ohne Besuch
         </label>
         <div className="segment">
           <button className={ansicht === 'bezirke' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setAnsicht('bezirke')}>
