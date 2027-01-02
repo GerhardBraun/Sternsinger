@@ -5,6 +5,7 @@ import {
   adresse,
   anzeigeName,
   haushaltVergleich,
+  letzterBesuchTeile,
   leereTeilnahme,
   ortsNamen,
   strassenAnzeige,
@@ -20,6 +21,7 @@ import {
   zeitenKurz,
 } from '../logic'
 import { konflikte, uhrzeit } from '../plan'
+import { fenster, mitteilungText } from '../mitteilung'
 import type { Haushalt, Teilnahme } from '../types'
 import MitteilungEingabe from './MitteilungEingabe'
 import { KontaktEditor, StatusWahl, ZeitenEditor } from './Editoren'
@@ -69,6 +71,49 @@ export function Kontakt({ h, vorwahl, waSpalte = false }: { h: Haushalt; vorwahl
       </span>
       {kontakt}
     </>
+  )
+}
+
+/**
+ * Planungszeile: WhatsApp/E-Mail · Festnetz · Mobil · mitgeteilt · letztes Mal – je eine Spalte fester Breite
+ * (in .bp-info mit display: contents, auf schmalen Bildschirmen als eine Zeile zusammengefasst)
+ */
+export function ZeilenInfo({ h, t, vorwahl, tag }: { h: Haushalt; t: Teilnahme; vorwahl: string; tag?: number }) {
+  const fest = telefonNummern(h.telefon, vorwahl)
+  const m = t.mitgeteilt
+  const lb = letzterBesuchTeile(h)
+  const mitText = m ? `✉ ${uhrzeit(fenster(m)[0])}–${uhrzeit(fenster(m)[1])}${tag !== undefined && m.tag !== tag ? ` (${TAG_LABEL(m.tag)})` : ''}` : ''
+  return (
+    <span className="bp-info" onClick={(e) => e.stopPropagation()}>
+      <span className="bp-wa">
+        {h.whatsapp && (h.mobil || h.telefon) && (
+          <a href={whatsappLink(waNummer(h), vorwahl)} target="_blank" rel="noreferrer" title="WhatsApp möglich – Chat öffnen">
+            💬
+          </a>
+        )}
+        {h.email && (
+          <a href={`mailto:${h.email}`} title={h.email}>
+            @
+          </a>
+        )}
+      </span>
+      <span className="bp-fest" title={fest.map((n) => n.anzeige).join(' · ')}>
+{fest.map((n, i) => (
+          <a key={n.link} href={n.link} className={i > 0 ? 'weitere-nr' : undefined} title={i > 0 ? n.anzeige : undefined}>
+            {i > 0 ? `+${i}` : n.anzeige}
+          </a>
+        ))}
+      </span>
+      <span className="bp-mobil" title={h.mobil ? `Mobil ${telefonAnzeige(h.mobil, vorwahl)}` : undefined}>
+        {h.mobil && <a href={telLink(h.mobil, vorwahl)}>📱{telefonAnzeige(h.mobil, vorwahl)}</a>}
+      </span>
+      <span className={m ? 'bp-mit' : 'bp-mit leer'} title={m ? `mitgeteilt: ${mitteilungText(m)}` : 'noch keine Zeit mitgeteilt'}>
+        {mitText}
+      </span>
+      <span className="bp-letzt" title={lb ? `zuletzt besucht ${lb[0]}: ${lb[1]}` : 'kein Besuch in den Vorjahren'}>
+        {lb ? lb[1] : ''}
+      </span>
+    </span>
   )
 }
 
@@ -374,7 +419,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             {anzeigeName(h)}
           </span>
           <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
-          <Kontakt h={h} vorwahl={aktion.vorwahl} waSpalte />
+          <ZeilenInfo h={h} t={t} vorwahl={aktion.vorwahl} tag={a.tag} />
           <ZeitFeld
             key={`anker-${feldStand}`}
             wert={t.anker ?? ''}
@@ -509,7 +554,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 <span className="punkt" />
                 <span className="bp-name" title={anzeigeName(h)}>{anzeigeName(h)}</span>
                 <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
-                <Kontakt h={h} vorwahl={aktion.vorwahl} waSpalte />
+                <ZeilenInfo h={h} t={t} vorwahl={aktion.vorwahl} />
                 <span className="gedimmt bp-ueber2">{z ? `→ ${abschnittKey(z.bez, z.tag, z.num)}` : 'nicht einplanbar'}</span>
                 <span className="bp-waz">
                   {zeitenKurz(t)}
@@ -792,7 +837,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                   <span className="punkt" />
                   <span className="bp-name" title={anzeigeName(h)}>{anzeigeName(h)}</span>
                   <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
-                  <Kontakt h={h} vorwahl={aktion.vorwahl} waSpalte />
+                  <ZeilenInfo h={h} t={t} vorwahl={aktion.vorwahl} />
                   <span className="gedimmt bp-ueber2">Bezirk {erg.bezirkVon.get(h.id) ?? '–'}</span>
                   <span className="bp-waz">{zeitenKurz(t)}</span>
                   <span />
@@ -815,7 +860,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 <span className="punkt" />
                 <span className="bp-name" title={anzeigeName(h)}>{anzeigeName(h)}</span>
                 <span className="bp-adr"><MitteKuerzen text={adresse(h, ortsKuerzel)} /></span>
-                <Kontakt h={h} vorwahl={aktion.vorwahl} waSpalte />
+                <ZeilenInfo h={h} t={t} vorwahl={aktion.vorwahl} />
                 <span className="gedimmt bp-ueber2">Bezirk {effektiverBezirk(h, t, strassenMap) ?? '–'}</span>
                 <span className="bp-waz">{zeitenKurz(t)}</span>
                 <span className="bp-knoepfe">

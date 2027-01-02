@@ -56,6 +56,15 @@ export function historienJahre(h: Haushalt): string[] {
 }
 
 /** letzter Eintrag der Historie, z. B. „2024: 1.1. 12:40“ */
+/** letzter Besuch der Vorjahre als [Jahr, Text] */
+export function letzterBesuchTeile(h: Haushalt): [string, string] | null {
+  for (const j of historienJahre(h)) {
+    const c = h.historie[j]
+    if (istBesuch(c)) return [j, codeText(c)]
+  }
+  return null
+}
+
 export function letzterBesuch(h: Haushalt): string {
   for (const j of historienJahre(h)) {
     const c = h.historie[j]

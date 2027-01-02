@@ -8,7 +8,9 @@ import {
   ortsNamen,
   strassenAnzeige,
   TAG_LABEL,
+  telefonAnzeige,
   telefonNummern,
+  telLink,
   waNummer,
   whatsappLink,
   wochentag,
@@ -381,7 +383,8 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
           <span>vorauss.</span>
           <span>Name</span>
           <span>Anschrift</span>
-          <span>Telefon</span>
+          <span>Festnetz</span>
+          <span>Mobil</span>
           <span>mitgeteilt</span>
           <span />
         </div>
@@ -419,14 +422,15 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                   {anzeigeName(s.h)}
                 </span>
                 <span className="tl-adr"><MitteKuerzen text={adresse(s.h, ortsKuerzel)} /></span>
-                <span className="tl-tel" onClick={(e) => e.stopPropagation()}>
-                  {telefonNummern(s.h.mobil || s.h.telefon, aktion.vorwahl)
-                    .slice(0, 1)
-                    .map((n) => (
-                      <a key={n.link} href={n.link}>
-                        {n.anzeige}
-                      </a>
-                    ))}
+                <span className="tl-fest" onClick={(e) => e.stopPropagation()} title={telefonNummern(s.h.telefon, aktion.vorwahl).map((n) => n.anzeige).join(' · ')}>
+                  {telefonNummern(s.h.telefon, aktion.vorwahl).map((n, i) => (
+                    <a key={n.link} href={n.link} className={i > 0 ? 'weitere-nr' : undefined} title={i > 0 ? n.anzeige : undefined}>
+                      {i > 0 ? `+${i}` : n.anzeige}
+                    </a>
+                  ))}
+                </span>
+                <span className="tl-mobil" onClick={(e) => e.stopPropagation()}>
+                  {s.h.mobil && <a href={telLink(s.h.mobil, aktion.vorwahl)}>📱{telefonAnzeige(s.h.mobil, aktion.vorwahl)}</a>}
                 </span>
                 <span className={`tl-mit ${ausserhalb ? 'warn' : 'gedimmt'}`} title="mitgeteilt">
                   {s.t.mitgeteilt
