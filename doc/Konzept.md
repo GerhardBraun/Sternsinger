@@ -177,3 +177,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **01.01.2027 – App-Icon (Benutzer):** Icons aus dem Logo „Sternsinger Schattenriß“ (weißer Grund): pwa-192/512, maskable-512 mit Sicherheitszone, apple-touch-icon 180, favicon.png 64 (ersetzt favicon.svg).
 
 - **01.01.2027 – Münzen als Anzahl (Benutzer):** Zählhilfe nimmt auch bei Münzen die Stückzahl (`Zaehlung.muenzStueck`, Cent → Anzahl); Betrag wird berechnet. Frühere Betragseingaben in `muenzen` gelten weiter und werden als Anzahl angezeigt; passt ein alter Betrag nicht zur Stückelung, zeigt die Zeile ⚠ mit dem Betrag, bis eine Anzahl eingetragen wird (die ersetzt den alten Betrag dieser Sorte).
+
+- **02.01.2027 – Praxis-Anpassungen (Benutzer):** Tour ohne feste Höchstbreite (früher 60rem), App-Rahmen bis 1600 px; Spalte „mitgeteilt“ fest 8.6em für „✉ 10:45–11:15“. Sortierleiste der Planung 13 px, 10.5rem breit. ↑/↓ in der Planung: der verschobene Besuch bleibt am Bildschirm stehen (Scroll-Ausgleich nach dem Rendern), mehrfaches Klicken ohne Nachführen der Maus.

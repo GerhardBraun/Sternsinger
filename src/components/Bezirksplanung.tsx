@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { StoreApi } from '../App'
 import { abschnittKey, besuchZahl, besuchsTage, effektiverBezirk, tagAusgeschlossen, tagNum, type Abschnitt, type PlanErgebnis } from '../bezirksplan'
 import {
@@ -169,10 +169,20 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     const t = teilnahme(hid)
     setT(t, { gesperrt: (t.gesperrt ?? []).filter((x) => x !== tagNum(a.tag, a.num)) })
   }
-  const verschieben = (a: Abschnitt, i: number, r: -1 | 1) => {
+  // ↑/↓: der verschobene Besuch bleibt am Bildschirm stehen, die Liste bewegt sich darum herum
+  const halten = useRef<{ knopf: string; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const h = halten.current
+    if (!h) return
+    halten.current = null
+    const el = document.querySelector<HTMLElement>(`[data-sortknopf="${h.knopf}"]`)
+    if (el) window.scrollBy(0, el.getBoundingClientRect().top - h.top)
+  })
+  const verschieben = (a: Abschnitt, i: number, r: -1 | 1, el?: HTMLElement) => {
     const ids = a.besuche.map((b) => b.haushaltId)
     const j = i + r
     if (j < 0 || j >= ids.length) return
+    if (el?.dataset.sortknopf) halten.current = { knopf: el.dataset.sortknopf, top: el.getBoundingClientRect().top }
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
     api.setBezirksPlan({ ...bp, reihenfolge: { ...bp.reihenfolge, [a.key]: ids } })
   }
@@ -354,10 +364,10 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
             >
               📌
             </button>
-            <button className="mini" title="nach oben" onClick={() => verschieben(a, i, -1)}>
+            <button className="mini" title="nach oben" data-sortknopf={`${h.id}-hoch`} onClick={(e) => verschieben(a, i, -1, e.currentTarget)}>
               ↑
             </button>
-            <button className="mini" title="nach unten" onClick={() => verschieben(a, i, 1)}>
+            <button className="mini" title="nach unten" data-sortknopf={`${h.id}-runter`} onClick={(e) => verschieben(a, i, 1, e.currentTarget)}>
               ↓
             </button>
             <button className="mini gefahr" title="hier herausnehmen (für diesen Abschnitt sperren)" onClick={() => herausnehmen(h.id, a)}>
