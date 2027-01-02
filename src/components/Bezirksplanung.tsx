@@ -178,6 +178,44 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     const el = document.querySelector<HTMLElement>(`[data-sortknopf="${h.knopf}"]`)
     if (el) window.scrollBy(0, el.getBoundingClientRect().top - h.top)
   })
+  // Sortierleiste: ↑/↓ lassen den Abschnitt am Bildschirm stehen; die Liste bewegt sich
+  // (Scrollen der Leiste, wo das nicht reicht: Leerraum oben bzw. unten)
+  const slRef = useRef<HTMLElement>(null)
+  const slHalten = useRef<{ knopf: string; top: number; runden: number } | null>(null)
+  const [slLuft, setSlLuft] = useState({ oben: 0, unten: 0 })
+  useLayoutEffect(() => {
+    const h = slHalten.current
+    const box = slRef.current
+    if (!h || !box) return
+    const el = box.querySelector<HTMLElement>(`[data-slknopf="${h.knopf}"]`)
+    const d = el ? el.getBoundingClientRect().top - h.top : 0
+    if (!el || Math.abs(d) < 0.5 || h.runden > 4) {
+      slHalten.current = null
+      return
+    }
+    h.runden++
+    if (d < 0) {
+      // nach oben gerückt: Liste nach unten – erst zurückscrollen, Rest als Leerraum oben
+      const s0 = box.scrollTop
+      box.scrollTop = Math.max(0, s0 + d)
+      const rest = -d - (s0 - box.scrollTop)
+      if (rest > 0.5) setSlLuft((l) => ({ ...l, oben: l.oben + rest }))
+      else slHalten.current = null
+    } else {
+      // nach unten gerückt: Liste nach oben – erst Leerraum oben abbauen, dann scrollen, sonst Leerraum unten
+      const weg = Math.min(slLuft.oben, d)
+      const rest = d - weg
+      const s0 = box.scrollTop
+      if (rest > 0) box.scrollTop = s0 + rest
+      const fehlt = rest - (box.scrollTop - s0)
+      if (weg > 0 || fehlt > 0.5) setSlLuft((l) => ({ oben: l.oben - weg, unten: l.unten + Math.max(0, fehlt) }))
+      else slHalten.current = null
+    }
+  }, [bp, slLuft])
+  const slPfeil = (tag: number, key: string, ziel: number, el: HTMLElement) => {
+    if (el.dataset.slknopf) slHalten.current = { knopf: el.dataset.slknopf, top: el.getBoundingClientRect().top, runden: 0 }
+    folgeVerschieben(tag, key, ziel)
+  }
   const verschieben = (a: Abschnitt, i: number, r: -1 | 1, el?: HTMLElement) => {
     const ids = a.besuche.map((b) => b.haushaltId)
     const j = i + r
@@ -613,7 +651,12 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       </div>
 
       <div className="bp-layout">
-      <aside className="bp-sortierleiste">
+      <aside
+        className="bp-sortierleiste"
+        ref={slRef}
+        style={{ paddingTop: `calc(0.3rem + ${slLuft.oben}px)`, paddingBottom: `calc(0.3rem + ${slLuft.unten}px)` }}
+        onMouseLeave={() => (slLuft.oben || slLuft.unten) && setSlLuft({ oben: 0, unten: 0 })}
+      >
         {tageSichtbar.map((t) => (
           <div key={t.tag} className="sl-tag">
             <div className="sl-kopf">
@@ -646,10 +689,22 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
                 </span>
                 <span className="sl-zeit">{uhrzeit(a.start)}</span>
                 <span className="sl-pfeile">
-                  <button className="mini" title="früher" disabled={i === 0} onClick={() => folgeVerschieben(t.tag, a.key, i - 1)}>
+                  <button
+                    className="mini"
+                    title="früher"
+                    disabled={i === 0}
+                    data-slknopf={`${a.key}-hoch`}
+                    onClick={(e) => slPfeil(t.tag, a.key, i - 1, e.currentTarget)}
+                  >
                     ↑
                   </button>
-                  <button className="mini" title="später" disabled={i === t.abschnitte.length - 1} onClick={() => folgeVerschieben(t.tag, a.key, i + 1)}>
+                  <button
+                    className="mini"
+                    title="später"
+                    disabled={i === t.abschnitte.length - 1}
+                    data-slknopf={`${a.key}-runter`}
+                    onClick={(e) => slPfeil(t.tag, a.key, i + 1, e.currentTarget)}
+                  >
                     ↓
                   </button>
                 </span>

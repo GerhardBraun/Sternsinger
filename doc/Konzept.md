@@ -185,3 +185,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **02.01.2027 – 0 Besuche, neue Familie bei den Spenden (Benutzer):** „Besuche an der Adresse“ und „Besuche nur JAHR“ nehmen 0 an (= kein Besuch); solche Familien sind nicht `planbar`, bleiben aber im Bestand (Verzeichnis „kein Besuch“, Spenden, Bankzuordnung). Auswertung → Spenden: „＋ neue Familie“ legt eine Familie an (Suchtext als Name/Vorname, `besucheFest: 0`, Spende als Überweisung mit Quittungsbitte) und zeigt ihre Kontaktdaten bis „fertig“. Gemeinsame Vorlage `neuerHaushalt` (logic.ts).
 
 - **02.01.2027 – Verzeichnis „ohne Besuch“ (Benutzer):** Familien mit 0 Besuchen sind im Verzeichnis standardmäßig ausgeblendet, Haken „ohne Besuch“ blendet sie ein (wie „gestrichene“, „besuchte“); eine gerade neu angelegte Familie bleibt sichtbar.
+
+- **02.01.2027 – Sortierleiste: Abschnitt bleibt stehen (Benutzer):** ↑/↓ in der Sortierleiste halten den verschobenen Abschnitt am Bildschirm; die Leiste scrollt, wo das nicht reicht, entsteht Leerraum oben bzw. unten. Verlässt die Maus die Leiste, verschwindet der Leerraum wieder.
