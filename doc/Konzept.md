@@ -187,3 +187,5 @@ Die Excel-Datei bleibt in diesem Jahr parallel die Rückfallebene.
 - **02.01.2027 – Verzeichnis „ohne Besuch“ (Benutzer):** Familien mit 0 Besuchen sind im Verzeichnis standardmäßig ausgeblendet, Haken „ohne Besuch“ blendet sie ein (wie „gestrichene“, „besuchte“); eine gerade neu angelegte Familie bleibt sichtbar.
 
 - **02.01.2027 – Sortierleiste: Abschnitt bleibt stehen (Benutzer):** ↑/↓ in der Sortierleiste halten den verschobenen Abschnitt am Bildschirm; die Leiste scrollt, wo das nicht reicht, entsteht Leerraum oben bzw. unten. Verlässt die Maus die Leiste, verschwindet der Leerraum wieder.
+
+- **02.01.2027 – Planung „ab heute“ (Benutzer):** Tagesfilter der Planung: „ab heute“ (Standard beim Öffnen; vor der Aktion alle Tage) · einzelne Tage · „alle Tage“ am Ende.

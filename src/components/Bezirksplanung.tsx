@@ -74,7 +74,13 @@ export function Kontakt({ h, vorwahl, waSpalte = false }: { h: Haushalt; vorwahl
 
 export default function Bezirksplanung({ api }: { api: StoreApi }) {
   const { aktion, haushalte, teilnahmen, strassen, bezirksplan: bp } = api.store
-  const [tagFilter, setTagFilter] = useState<number | 'alle'>('alle')
+  // Standard beim Öffnen: ab heute (vor der Aktion alle Tage, danach keiner)
+  const [tagFilter, setTagFilter] = useState<number | 'alle' | 'ab_heute'>('ab_heute')
+  const heuteTag = useMemo(() => {
+    const d = new Date()
+    if (d.getFullYear() === aktion.jahr && d.getMonth() === 0) return d.getDate()
+    return d.getFullYear() < aktion.jahr ? 0 : 99
+  }, [aktion.jahr])
   const [suche, setSuche] = useState('')
   const [offen, setOffenRoh] = useState<string | null>(null)
 
@@ -564,7 +570,7 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
     )
   }
 
-  const tageSichtbar = erg.tage.filter((t) => tagFilter === 'alle' || t.tag === tagFilter)
+  const tageSichtbar = erg.tage.filter((t) => tagFilter === 'alle' || (tagFilter === 'ab_heute' ? t.tag >= heuteTag : t.tag === tagFilter))
   const gesamt = erg.tage.reduce((n, t) => n + t.abschnitte.reduce((m, a) => m + besuchZahl(a), 0), 0)
 
   return (
@@ -611,14 +617,17 @@ export default function Bezirksplanung({ api }: { api: StoreApi }) {
       </datalist>
       <div className="p-werkzeug klebt" ref={werkzeugRef}>
         <div className="segment">
-          <button className={tagFilter === 'alle' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter('alle')}>
-            alle Tage
+          <button className={tagFilter === 'ab_heute' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter('ab_heute')}>
+            ab heute
           </button>
           {erg.tage.map((t) => (
             <button key={t.tag} className={tagFilter === t.tag ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter(t.tag)}>
               {TAG_LABEL(t.tag)} ({t.abschnitte.reduce((n, a) => n + besuchZahl(a), 0)})
             </button>
           ))}
+          <button className={tagFilter === 'alle' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setTagFilter('alle')}>
+            alle Tage
+          </button>
         </div>
         <input type="search" placeholder="Suche …" value={suche} onChange={(e) => setSuche(e.target.value)} />
         <select
