@@ -142,21 +142,21 @@ export function KontaktEditor({
           onSpeichern={(v) => setT({ bezirk: v === '' ? null : Number(v) || null })}
         />
         <Feld
-          label="Besuche an der Adresse (alle Jahre)"
-          wert={h.besucheFest ? String(h.besucheFest) : ''}
+          label="Besuche an der Adresse (alle Jahre; 0 = kein Besuch)"
+          wert={h.besucheFest !== undefined ? String(h.besucheFest) : ''}
           platzhalter="1"
           onSpeichern={(v) => {
             const n = Math.floor(Number(v))
-            setH({ besucheFest: v === '' || !(n > 1) ? undefined : n })
+            setH({ besucheFest: v.trim() === '' || !(n >= 0) || n === 1 ? undefined : n })
           }}
         />
         <Feld
           label={`Besuche nur ${aktion.jahr} · gilt: ${erfassteBesuche(h, t)}${t.besucht?.anzahl !== undefined ? ' (erfasst)' : ''}`}
-          wert={t.besuche ? String(t.besuche) : ''}
+          wert={t.besuche !== undefined ? String(t.besuche) : ''}
           platzhalter={String(h.besucheFest ?? 1)}
           onSpeichern={(v) => {
             const n = Math.floor(Number(v))
-            const besuche = v === '' || !(n >= 1) ? undefined : n
+            const besuche = v.trim() === '' || !(n >= 0) ? undefined : n
             // eine Korrektur für dieses Jahr gilt auch für einen schon erfassten Besuch
             if (t.besucht) setT({ besuche, besucht: { ...t.besucht, anzahl: anzahlBesuche(h, { ...t, besuche }) }, tourGeaendert: Date.now() })
             else setT({ besuche })

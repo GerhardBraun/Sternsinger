@@ -25,14 +25,15 @@ export function abschnittLesen(s: string): { tag: number; num: number } | null {
 
 /** Besuche unter einer Adresse: dieses Jahr > alle Jahre > 1 */
 export function anzahlBesuche(h: Pick<Haushalt, 'besucheFest'> | undefined, t: Pick<Teilnahme, 'besuche'> | undefined): number {
+  // 0 = kein Besuch (z. B. nur Überweisung): Adresse bleibt im Bestand, wird aber nicht eingeplant
   const n = t?.besuche ?? h?.besucheFest ?? 1
-  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 1
 }
 
 /** Für die Zählung: die beim Erfassen festgehaltene Zahl, sonst die jetzt geltende */
 export function erfassteBesuche(h: Haushalt | undefined, t: Teilnahme | undefined): number {
   const n = t?.besucht?.anzahl
-  return n !== undefined && Number.isFinite(n) && n >= 1 ? Math.floor(n) : anzahlBesuche(h, t)
+  return n !== undefined && Number.isFinite(n) && n >= 0 ? Math.floor(n) : anzahlBesuche(h, t)
 }
 
 /** Summe der Besuche eines Abschnitts (mehrere Besuche unter einer Adresse zählen einzeln) */
@@ -63,7 +64,7 @@ export function tagAusgeschlossen(t: Teilnahme | undefined, tag: number): boolea
 
 /** Familie wird für die Planung berücksichtigt */
 export function planbar(h: Haushalt, t: Teilnahme | undefined): boolean {
-  return !h.geloescht && !h.gestrichen && t?.status !== 'abgesagt'
+  return !h.geloescht && !h.gestrichen && t?.status !== 'abgesagt' && anzahlBesuche(h, t) > 0
 }
 
 export interface Zuordnung {

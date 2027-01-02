@@ -28,7 +28,8 @@ import {
   type QZeile,
   type SpendenZeile,
 } from '../auswertung'
-import { adresse, anzeigeName, leereTeilnahme, neueId, ortsNamen, strassenAnzeige, suchText, wochentag } from '../logic'
+import { adresse, anzeigeName, leereTeilnahme, neueId, neuerHaushalt, ortsNamen, strassenAnzeige, suchText, wochentag } from '../logic'
+import { KontaktEditor } from './Editoren'
 import type { Buchung, ZaehlArt, Zaehlung } from '../types'
 import { bankDateiLesen, buchungenCsv, kandidaten, STICHWORT, uebernehmen, type BankDatei } from '../bankimport'
 import BetragFeld from './BetragFeld'
@@ -292,9 +293,25 @@ function useAnschrift(api: StoreApi) {
 }
 
 function Spenden({ api }: { api: StoreApi }) {
-  const { aktion, haushalte, teilnahmen } = api.store
+  const { aktion, haushalte, teilnahmen, strassen } = api.store
   const anschrift = useAnschrift(api)
   const [suche, setSuche] = useState('')
+  // neu angelegte Familie: Kontaktdaten bleiben aufgeklappt, bis „fertig“
+  const [neuId, setNeuId] = useState<string | null>(null)
+  const strassenOptionen = useMemo(
+    () => strassen.map((s) => `${strassenAnzeige(s.name, anschrift.kuerzel)} (${s.ortName})`).sort((a, b) => a.localeCompare(b, 'de')),
+    [strassen, anschrift.kuerzel],
+  )
+  const neueFamilie = () => {
+    // Suchtext „Name, Vorname“ oder „Name Vorname“ als Vorschlag
+    const [name, ...rest] = suche.trim().split(/\s*,\s*|\s+/)
+    const h = neuerHaushalt({ name: name ?? '', vorname: rest.join(' '), besucheFest: 0 })
+    api.setHaushalt(h)
+    spendeSetzen(api, leereTeilnahme(h.id), { art: 'ueberweisung', quittung: true })
+    setSuche('')
+    setNeuId(h.id)
+  }
+  const neuH = neuId ? haushalte.find((h) => h.id === neuId) : undefined
   const [filter, setFilter] = useState<'alle' | 'offen' | 'bar' | 'ueberweisung'>('alle')
   const zeilen = useMemo(() => spendenZeilen(haushalte, teilnahmen, aktion.jahr), [haushalte, teilnahmen, aktion.jahr])
   const tMap = useMemo(() => new Map(teilnahmen.map((t) => [t.haushaltId, t])), [teilnahmen])
@@ -329,6 +346,9 @@ function Spenden({ api }: { api: StoreApi }) {
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
         />
+        <button className="mini" onClick={neueFamilie} title="Familie anlegen, die noch nicht im Bestand ist (z. B. nur Überweisung, kein Besuch)">
+          ＋ neue Familie
+        </button>
         <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
           <option value="alle">alle Spenden</option>
           <option value="offen">Quittung noch nicht ausgestellt</option>
@@ -351,6 +371,29 @@ function Spenden({ api }: { api: StoreApi }) {
             </button>
           ))}
         </div>
+      )}
+      <datalist id="strassen-liste-spenden">
+        {strassenOptionen.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
+      {neuH && (
+        <fieldset className="sp-neu">
+          <legend>Neue Familie · Spende als Überweisung mit Quittungsbitte angelegt</legend>
+          <KontaktEditor
+            api={api}
+            h={neuH}
+            t={tMap.get(neuH.id) ?? leereTeilnahme(neuH.id)}
+            ortsKuerzel={anschrift.kuerzel}
+            strassenListeId="strassen-liste-spenden"
+          />
+          <div className="hinweis">
+            „Besuche an der Adresse“ steht auf 0: die Familie erscheint nicht in der Planung. Für einen Besuch die Zahl ändern oder leeren.
+          </div>
+          <button className="mini" onClick={() => setNeuId(null)}>
+            fertig
+          </button>
+        </fieldset>
       )}
       <div className="zaehlung">
         {zeilen.length} Spenden · bar {euro(summe(bar))} ({bar.length}) · Überweisung {euro(summe(ueb))} ({ueb.length}) · Quittung

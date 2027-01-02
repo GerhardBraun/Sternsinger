@@ -147,6 +147,31 @@ export function whatsappLink(telefon: string, vorwahl: string, text?: string): s
   return `https://wa.me/${t}${text ? `?text=${encodeURIComponent(text)}` : ''}`
 }
 
+/** neue, leere Familie */
+export function neuerHaushalt(teil: Partial<Haushalt> = {}): Haushalt {
+  return {
+    id: neueId(),
+    name: '',
+    vorname: '',
+    strasse: '',
+    hnr: '',
+    plz: '34587',
+    ort: '',
+    bezirk: null,
+    telefon: '',
+    whatsapp: false,
+    gestrichen: false,
+    gestrichenGrund: '',
+    pausenstation: false,
+    tagesabschluss: false,
+    bemerkung: '',
+    vorjahrHinweis: '',
+    historie: {},
+    geaendert: Date.now(),
+    ...teil,
+  }
+}
+
 export function neueId(): string {
   return crypto.randomUUID()
 }

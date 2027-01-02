@@ -8,14 +8,14 @@ import {
   zeitenKurz,
   STATUS_REIHE,
   letzterBesuch,
-  neueId,
+  neuerHaushalt,
   ortsNamen,
   strassenAnzeige,
   suchText,
   telefonAnzeige,
   strassenIndex,
 } from '../logic'
-import { effektiverBezirk } from '../bezirksplan'
+import { anzahlBesuche, effektiverBezirk } from '../bezirksplan'
 import { STATUS_LABEL, type Haushalt, type Status } from '../types'
 import { geplantText, minuten, type Verplanung } from '../plan'
 import { mitteilungText, slotText } from '../mitteilung'
@@ -149,26 +149,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
   }, [aktive, tMap])
 
   const neu = () => {
-    const h: Haushalt = {
-      id: neueId(),
-      name: '',
-      vorname: '',
-      strasse: '',
-      hnr: '',
-      plz: '34587',
-      ort: ort === 'alle' ? '' : ort,
-      bezirk: null,
-      telefon: '',
-      whatsapp: false,
-      gestrichen: false,
-      gestrichenGrund: '',
-      pausenstation: false,
-      tagesabschluss: false,
-      bemerkung: '',
-      vorjahrHinweis: '',
-      historie: {},
-      geaendert: Date.now(),
-    }
+    const h: Haushalt = neuerHaushalt({ ort: ort === 'alle' ? '' : ort })
     api.setHaushalt(h)
     setSuche('')
     setStatus('alle')
@@ -363,6 +344,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                     {h.pausenstation && <span title="Pausenstation">☕</span>}
                     {h.tagesabschluss && <span title="Tagesabschluss">🍽</span>}
                     {h.whatsapp && <span title="WhatsApp">💬</span>}
+                    {anzahlBesuche(h, t) === 0 && <span className="gedimmt" title="Besuche an der Adresse = 0: wird nicht eingeplant">kein Besuch</span>}
                     <span className="zeiten">{zeitenKurz(t)}</span>
                     {verplant.get(h.id)?.map((v) => (
                       <span key={v.eintragId} className={v.ist ? 'geplant ist' : 'geplant'} title={v.ist ? 'besucht' : 'geplant'}>
