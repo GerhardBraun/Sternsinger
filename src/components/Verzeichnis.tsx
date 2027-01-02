@@ -17,7 +17,7 @@ import {
 } from '../logic'
 import { effektiverBezirk } from '../bezirksplan'
 import { STATUS_LABEL, type Haushalt, type Status } from '../types'
-import { geplantText, type Verplanung } from '../plan'
+import { geplantText, minuten, type Verplanung } from '../plan'
 import { mitteilungText, slotText } from '../mitteilung'
 import HaushaltKarte from './HaushaltKarte'
 
@@ -27,17 +27,21 @@ type SortSpalte = 'name' | 'vorname' | 'strasse' | 'bezirk' | 'telefon' | 'whats
 
 export default function Verzeichnis({ api }: { api: StoreApi }) {
   const { haushalte, teilnahmen, strassen } = api.store
-  const verplant = useMemo(
-    () =>
-      new Map<string, Verplanung[]>(
-        [...api.ergebnis.zuordnung].map(([id, z]) => [id, [{ tag: z.tag, min: z.min, eintragId: id }]]),
-      ),
-    [api.ergebnis],
-  )
+  // geplante Zeit; bei Besuchten die Zeit des erfolgten Besuchs (ist = true)
+  const verplant = useMemo(() => {
+    const m = new Map<string, Verplanung[]>(
+      [...api.ergebnis.zuordnung].map(([id, z]) => [id, [{ tag: z.tag, min: z.min, eintragId: id }]]),
+    )
+    for (const t of teilnahmen)
+      if (t.besucht && t.besucht.art !== 'nicht_da')
+        m.set(t.haushaltId, [{ tag: t.besucht.tag, min: minuten(t.besucht.zeit), eintragId: t.haushaltId, ist: true }])
+    return m
+  }, [api.ergebnis, teilnahmen])
   const [suche, setSuche] = useState('')
   const [ort, setOrt] = useState('alle')
   const [status, setStatus] = useState<StatusFilter>('alle')
   const [gestrichene, setGestrichene] = useState(false)
+  const [besuchte, setBesuchte] = useState(false)
   const [offen, setOffen] = useState<string | null>(null)
   const [neuId, setNeuId] = useState<string | null>(null)
   const [ansicht, setAnsichtRoh] = useState<'bezirke' | 'tabelle'>(
@@ -78,6 +82,8 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
     const q = suchText(suche)
     return aktive
       .filter((h) => gestrichene || !h.gestrichen || h.id === neuId)
+      // Besuchte standardmäßig ausblenden (außer beim Filter „besucht“)
+      .filter((h) => besuchte || status === 'besucht' || tMap.get(h.id)?.status !== 'besucht')
       .filter((h) => ort === 'alle' || h.ort === ort)
       .filter((h) => status === 'alle' || (tMap.get(h.id)?.status ?? 'offen') === status)
       .filter(
@@ -86,7 +92,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
           suchText(`${h.name} ${h.vorname} ${strassenAnzeige(h.strasse, ortsKuerzel)} ${h.telefon}`).includes(q),
       )
       .sort((a, b) => (bezVon(a) ?? 999) - (bezVon(b) ?? 999) || haushaltVergleich(a, b))
-  }, [aktive, suche, ort, status, gestrichene, tMap, ortsKuerzel, neuId, bezVon])
+  }, [aktive, suche, ort, status, gestrichene, besuchte, tMap, ortsKuerzel, neuId, bezVon])
 
   const tabelle = useMemo(() => {
     const wert = (h: Haushalt): string | number => {
@@ -137,7 +143,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
   )
 
   const zaehlung = useMemo(() => {
-    const z: Record<Status, number> = { offen: 0, nicht_erreicht: 0, zugesagt: 0, abgesagt: 0 }
+    const z = Object.fromEntries(STATUS_REIHE.map((s) => [s, 0])) as Record<Status, number>
     for (const h of aktive) if (!h.gestrichen) z[tMap.get(h.id)?.status ?? 'offen']++
     return z
   }, [aktive, tMap])
@@ -217,7 +223,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
           <option value="alle">alle Status</option>
-          {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
+          {STATUS_REIHE.map((s) => (
             <option key={s} value={s}>
               {STATUS_LABEL[s]} ({zaehlung[s]})
             </option>
@@ -226,6 +232,10 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
         <label className="haken">
           <input type="checkbox" checked={gestrichene} onChange={(e) => setGestrichene(e.target.checked)} />
           gestrichene
+        </label>
+        <label className="haken">
+          <input type="checkbox" checked={besuchte} onChange={(e) => setBesuchte(e.target.checked)} />
+          besuchte
         </label>
         <div className="segment">
           <button className={ansicht === 'bezirke' ? 'seg aktiv st-zugesagt' : 'seg'} onClick={() => setAnsicht('bezirke')}>
@@ -310,7 +320,7 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                         {zeitenKurz(t)}
                       </td>
                       <td className="geplant" onClick={umschalten}>
-                        {(verplant.get(h.id) ?? []).map((v: Verplanung) => geplantText(v)).join(', ')}
+                        {(verplant.get(h.id) ?? []).map((v: Verplanung) => `${v.ist ? '✓ ' : ''}${geplantText(v)}`).join(', ')}
                       </td>
                       <td onClick={umschalten} title={t.mitgeteilt ? mitteilungText(t.mitgeteilt) : ''}>
                         {t.mitgeteilt ? `${t.mitgeteilt.tag}.1. ${slotText(t.mitgeteilt)}` : ''}
@@ -355,8 +365,8 @@ export default function Verzeichnis({ api }: { api: StoreApi }) {
                     {h.whatsapp && <span title="WhatsApp">💬</span>}
                     <span className="zeiten">{zeitenKurz(t)}</span>
                     {verplant.get(h.id)?.map((v) => (
-                      <span key={v.eintragId} className="geplant" title="geplant">
-                        📅 {geplantText(v)}
+                      <span key={v.eintragId} className={v.ist ? 'geplant ist' : 'geplant'} title={v.ist ? 'besucht' : 'geplant'}>
+                        {v.ist ? '✓' : '📅'} {geplantText(v)}
                       </span>
                     ))}
                     <span className="vorjahr">{letzterBesuch(h)}</span>

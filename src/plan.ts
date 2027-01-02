@@ -43,6 +43,8 @@ export interface Verplanung {
   tag: number
   min: number
   eintragId: string
+  /** erfolgter Besuch (Zeit aus der Tour) statt geplanter Zeit */
+  ist?: boolean
 }
 
 /** Geplante Zeit je Haushalt (mehrfach eingeplant → mehrere Einträge) */

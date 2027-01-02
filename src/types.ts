@@ -48,13 +48,15 @@ export interface Haushalt {
   geloescht?: boolean
 }
 
-export type Status = 'offen' | 'nicht_erreicht' | 'zugesagt' | 'abgesagt'
+export type Status = 'offen' | 'nicht_erreicht' | 'antwort_erwartet' | 'abgesagt' | 'zugesagt' | 'besucht'
 
 export const STATUS_LABEL: Record<Status, string> = {
   offen: 'noch nicht angefragt',
   nicht_erreicht: 'nicht erreicht',
-  zugesagt: 'zugesagt',
+  antwort_erwartet: 'Antwort erwartet',
   abgesagt: 'abgesagt',
+  zugesagt: 'zugesagt',
+  besucht: 'besucht',
 }
 
 export type TagArt = 'nein' | 'wunsch'

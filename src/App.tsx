@@ -307,6 +307,19 @@ export default function App() {
     if (neu) void saveTeilnahmen(neu.aktion.jahr, neu.teilnahmen)
   }, [ergebnis, aendern])
 
+  // erfasste Besuche (Tour, auch aus älteren Ständen oder eingelesenen Dateien) tragen den Status „besucht“
+  useEffect(() => {
+    const vorStatus = new Set(['offen', 'nicht_erreicht', 'antwort_erwartet', 'zugesagt'])
+    const nachholen = (t: Teilnahme) => !!t.besucht && t.besucht.art !== 'nicht_da' && vorStatus.has(t.status)
+    if (!store?.teilnahmen.some(nachholen)) return
+    const jetzt = Date.now()
+    const neu = aendern((s) => ({
+      ...s,
+      teilnahmen: s.teilnahmen.map((t) => (nachholen(t) ? { ...t, status: 'besucht' as const, geaendert: jetzt } : t)),
+    }))
+    if (neu) void saveTeilnahmen(neu.aktion.jahr, neu.teilnahmen)
+  }, [store, aendern])
+
   const api = useMemo<StoreApi | null>(
     () =>
       store && ergebnis

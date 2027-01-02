@@ -164,7 +164,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
   // Besuchszeit im 5-Minuten-Raster (genügt und ist übersichtlicher)
   const fuenf = (m: number) => Math.round(m / 5) * 5
   const erfassen = (s: Station, art: 'besucht' | 'nicht_da') =>
-    setT(s.t, { besucht: { tag, zeit: uhrzeit(fuenf(sim ? simZeit : jetztMinuten(new Date()))), erfasst: Date.now(), art, anzahl: s.b.anzahl ?? 1 } })
+    setT(s.t, { besucht: { tag, zeit: uhrzeit(fuenf(sim ? simZeit : jetztMinuten(new Date()))), erfasst: Date.now(), art, anzahl: s.b.anzahl ?? 1 }, ...(art === 'besucht' ? { status: 'besucht' as const } : {}) })
 
   const karte = (i: number, gross: boolean) => {
     const s = stationen[i]
@@ -221,7 +221,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                   onSpeichern={(r) => r && setT(t, { besucht: { ...bs, zeit: uhrzeit(fuenf(minuten(r.zeit))), erfasst: Date.now() } })}
                 />
               </span>
-              <button className="klein" onClick={() => window.confirm(`Erfassung bei ${anzeigeName(h)} zurücknehmen?`) && setT(t, { besucht: undefined })}>
+              <button className="klein" onClick={() => window.confirm(`Erfassung bei ${anzeigeName(h)} zurücknehmen?`) && setT(t, { besucht: undefined, ...(t.status === 'besucht' ? { status: 'zugesagt' as const } : {}) })}>
                 zurücknehmen
               </button>
             </>
@@ -412,7 +412,7 @@ export default function Begleitung({ api, onDaten }: { api: StoreApi; onDaten: (
                 </span>
                 <span className="tl-zeit" title={bs ? 'tatsächlich' : 'voraussichtlich'}>
                   {bs ? <span className="tl-ist">{bs.zeit}</span> : uhrzeit(p)}
-                  {ausserhalb && <span className="warn"> ⚠ {p < fenster(s.t.mitgeteilt!)[0] ? 'früh' : 'spät'}</span>}
+                  <span className="tl-warn warn">{ausserhalb ? `⚠ ${p < fenster(s.t.mitgeteilt!)[0] ? 'früh' : 'spät'}` : ''}</span>
                 </span>
                 <span className="tl-name" title={anzeigeName(s.h)}>
                   {(s.b.anzahl ?? 1) > 1 && <span className="mehrfach" title={`${s.b.anzahl} Besuche unter dieser Adresse`}>{s.b.anzahl}×</span>}

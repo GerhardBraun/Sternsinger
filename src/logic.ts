@@ -1,6 +1,6 @@
 import type { Haushalt, Status, Strasse, Teilnahme } from './types'
 
-export const STATUS_REIHE: Status[] = ['offen', 'nicht_erreicht', 'zugesagt', 'abgesagt']
+export const STATUS_REIHE: Status[] = ['offen', 'nicht_erreicht', 'antwort_erwartet', 'abgesagt', 'zugesagt', 'besucht']
 
 export function leereTeilnahme(haushaltId: string): Teilnahme {
   return { haushaltId, status: 'offen', zeiten: [], notiz: '', geaendert: 0 }
